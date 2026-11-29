@@ -33,12 +33,15 @@ Namespaced resources use `access.scylladb.m.crossplane.io/v1alpha1`. Cluster-sco
 git submodule update --init --recursive
 make generate
 go test ./...
+make test-terraform-permissions
 make build
 ```
 
 See the [Upjet project](https://github.com/crossplane/upjet) and the [upstream Terraform provider](https://github.com/retailnext/terraform-provider-scylladb) for the implementations behind the generated controllers.
 
-The package embeds Terraform and the ScyllaDB plugin for Linux AMD64 and ARM64. It can initialize its plugin from the image without contacting the Terraform Registry. The build pins the upstream Terraform provider source and applies the [downstream patches](patches) for grant observation, quoted CQL identifiers, server certificate name verification, and the Cassandra certificate authentication exchange.
+The permissions tests start disposable Apache Cassandra and ScyllaDB containers and require Docker.
+
+The package embeds Terraform and the ScyllaDB plugin for Linux AMD64 and ARM64. It can initialize its plugin from the image without contacting the Terraform Registry. The build pins the upstream Terraform provider source and applies the [downstream patches](patches) for grant observation, permission lookup on both engines, quoted CQL identifiers, server certificate name verification, and the Cassandra certificate authentication exchange.
 
 To install your own build, push the generated `.xpkg` for your node architecture to a registry that Crossplane and its runtime pods can pull from. Use that image reference in a `pkg.crossplane.io/v1` Provider.
 

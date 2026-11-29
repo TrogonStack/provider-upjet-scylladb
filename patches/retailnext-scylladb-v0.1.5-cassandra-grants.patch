@@ -1,0 +1,138 @@
+diff --git a/scylladb/authoritative_grant.go b/scylladb/authoritative_grant.go
+index d33d0b2..686b595 100644
+--- a/scylladb/authoritative_grant.go
++++ b/scylladb/authoritative_grant.go
+@@ -4,7 +4,6 @@ package scylladb
+ 
+ import (
+ 	"fmt"
+-	"log"
+ 	"slices"
+ 	"strings"
+ )
+@@ -181,7 +180,7 @@ func (c *Cluster) GetEffectivePermissions(id ParsedIdentifier) ([]string, error)
+ // GetAllRolePermissionsPerId reads the role_permissions system table to return the current
+ // permissions for every role on identifier, keyed by role name. This is the source of truth
+ // used by ApplyAuthoritativeGrant to compute revoke/grant diffs.
+-func (c *Cluster) GetAllRolePermissionsPerId(id ParsedIdentifier) (permissionMap map[string][]string, err error) {
++func (c *Cluster) GetAllRolePermissionsPerId(id ParsedIdentifier) (map[string][]string, error) {
+ 	resourceName := getResourceName(Grant{
+ 		ResourceType: id.ResourceType,
+ 		Keyspace:     id.Keyspace,
+@@ -191,22 +190,43 @@ func (c *Cluster) GetAllRolePermissionsPerId(id ParsedIdentifier) (permissionMap
+ 		return nil, fmt.Errorf("no valid resource name is found for identifier: %v", id)
+ 	}
+ 
+-	queryStr := fmt.Sprintf("SELECT role, permissions FROM %s.role_permissions WHERE resource = ?", c.SystemAuthKeyspaceName)
+-	log.Printf("Executing ReadGrant query: %s", queryStr)
+-
+-	iter := c.Session.Query(queryStr, resourceName).Iter()
+-
+-	permissionMap = make(map[string][]string)
+-	var role string
+-	var permissions []string
+-	for iter.Scan(&role, &permissions) {
+-		permissionMap[role] = permissions
++	// Cassandra drops the reverse-index entry even when a partial REVOKE leaves
++	// permissions behind. Enumerate the base table's partition keys, then read
++	// only this resource in each partition. Bound the coordinator fan-out per IN.
++	const batchSize = 32
++	table := c.SystemAuthKeyspaceName + ".role_permissions"
++	roleRows := c.Session.Query("SELECT DISTINCT role FROM " + table).Iter()
++	permissionsQuery := "SELECT role, permissions FROM " + table + " WHERE role IN ? AND resource = ?"
++	grants := make(map[string][]string)
++	roles := make([]string, 0, batchSize)
++	for {
++		roles = roles[:0]
++		var role string
++		for len(roles) < batchSize && roleRows.Scan(&role) {
++			roles = append(roles, role)
++		}
++		if len(roles) == 0 {
++			break
++		}
++		rows := c.Session.Query(permissionsQuery, roles, resourceName).Iter()
++		for {
++			var permissions []string
++			if !rows.Scan(&role, &permissions) {
++				break
++			}
++			if len(permissions) > 0 {
++				grants[role] = permissions
++			}
++		}
++		if err := rows.Close(); err != nil {
++			_ = roleRows.Close()
++			return nil, fmt.Errorf("read permissions by role and resource: %w", err)
++		}
+ 	}
+-
+-	if err = iter.Close(); err != nil {
+-		return nil, err
++	if err := roleRows.Close(); err != nil {
++		return nil, fmt.Errorf("list permission role partitions: %w", err)
+ 	}
+-	return permissionMap, nil
++	return grants, nil
+ }
+ 
+ func (c *Cluster) GetAllRoleBindingsPerId(id ParsedIdentifier) (bindings []AuthoritativeBinding, err error) {
+diff --git a/scylladb/cassandra_permissions_test.go b/scylladb/cassandra_permissions_test.go
+new file mode 100644
+index 0000000..40169c6
+--- /dev/null
++++ b/scylladb/cassandra_permissions_test.go
+@@ -0,0 +1,53 @@
++package scylladb
++
++import (
++	"fmt"
++	"testing"
++	"time"
++
++	"github.com/stretchr/testify/require"
++	"github.com/testcontainers/testcontainers-go"
++	"github.com/testcontainers/testcontainers-go/wait"
++)
++
++func TestCassandraAuthoritativePermissions(t *testing.T) {
++	ctx := t.Context()
++	db, err := testcontainers.Run(ctx, "cassandra:5.0.9",
++		testcontainers.WithEnv(map[string]string{"MAX_HEAP_SIZE": "512M", "HEAP_NEWSIZE": "100M", "JVM_EXTRA_OPTS": "-Dcassandra.skip_wait_for_gossip_to_settle=0 -Dcassandra.ring_delay_ms=1000"}),
++		testcontainers.WithExposedPorts("9042/tcp"),
++		testcontainers.WithWaitStrategyAndDeadline(3*time.Minute, wait.ForExec([]string{"cqlsh", "-e", "SELECT release_version FROM system.local"}).WithStartupTimeout(3*time.Minute)),
++	)
++	require.NoError(t, err)
++	t.Cleanup(func() { require.NoError(t, testcontainers.TerminateContainer(db)) })
++	host, err := db.PortEndpoint(ctx, "9042", "")
++	require.NoError(t, err)
++	c, err := NewClusterConfig([]string{host})
++	require.NoError(t, err)
++	require.NoError(t, c.CreateSession())
++	t.Cleanup(c.Session.Close)
++
++	// Model CassandraAuthorizer's permission storage after a partial REVOKE:
++	// the base table retains SELECT while the resource-to-role entry disappears.
++	c.SetSystemAuthKeyspace("fixture_auth")
++	for _, ddl := range []string{
++		"CREATE KEYSPACE fixture_auth WITH replication = {'class':'SimpleStrategy','replication_factor':1}",
++		"CREATE TABLE fixture_auth.role_permissions (role text, resource text, permissions set<text>, PRIMARY KEY (role, resource))",
++		"CREATE TABLE fixture_auth.resource_role_permissons_index (resource text, role text, PRIMARY KEY (resource, role))",
++	} {
++		require.NoError(t, c.Session.Query(ddl).Exec())
++	}
++	want := make(map[string][]string)
++	for i := range 70 {
++		role := fmt.Sprintf("reader_%d", i)
++		privileges := []string{"SELECT"}
++		if i%2 == 0 {
++			privileges = []string{"MODIFY"}
++		}
++		require.NoError(t, c.Session.Query("INSERT INTO fixture_auth.role_permissions (role,resource,permissions) VALUES (?,?,?)", role, "data/reports", privileges).Exec())
++		want[role] = privileges
++	}
++	require.NoError(t, c.Session.Query("INSERT INTO fixture_auth.role_permissions (role,resource,permissions) VALUES (?,?,?)", "unrelated", "data/other", []string{"MODIFY"}).Exec())
++	got, err := c.GetAllRolePermissionsPerId(ParseIdentifier("reports"))
++	require.NoError(t, err)
++	require.Equal(t, want, got)
++}

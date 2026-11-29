@@ -49,7 +49,7 @@ pull-docs:
 		git -C "$(DOCS_CHECKOUT)" fetch --depth 1 origin "$(TERRAFORM_PROVIDER_COMMIT)" && git -C "$(DOCS_CHECKOUT)" checkout --detach "$(TERRAFORM_PROVIDER_COMMIT)"; \
 	fi
 
-$(TERRAFORM_TOOLS)/%/.ready: Makefile hack/build-terraform.sh hack/terraform-SHA256SUMS hack/terraform-LICENSE $(IMAGE_FILES)/terraformrc.hcl $(DOWNSTREAM_PATCHES) | pull-docs
+$(TERRAFORM_TOOLS)/%/.ready: Makefile hack/build-terraform.sh hack/prepare-terraform-source.sh hack/terraform-SHA256SUMS hack/terraform-LICENSE $(IMAGE_FILES)/terraformrc.hcl $(DOWNSTREAM_PATCHES) | pull-docs
 	hack/build-terraform.sh "$(@D)" "$*" "$(DOCS_CHECKOUT)" $(DOWNSTREAM_PATCHES)
 	sed 's|/terraform/provider-mirror|$(@D)/provider-mirror|' $(IMAGE_FILES)/terraformrc.hcl > "$(@D)/terraformrc"
 	touch "$@"
@@ -77,10 +77,16 @@ $(GOIMPORTS): go.mod
 
 generate.init: config/schema.json pull-docs $(GOIMPORTS)
 
+test-terraform-permissions: pull-docs
+	@set -eu; work=$$(mktemp -d); trap 'rm -rf "$$work"' EXIT; \
+		hack/prepare-terraform-source.sh "$$work" "$(DOCS_CHECKOUT)" $(DOWNSTREAM_PATCHES); \
+		cd "$$work"; \
+		GOOS=$(HOSTOS) GOARCH=$(SAFEHOSTARCH) go test -mod=readonly ./scylladb -run '^Test(CassandraAuthoritativePermissions|ApplyAuthoritativeGrant)$$' -count=1
+
 test-runtime:
 	hack/test-image.sh "$(BUILD_REGISTRY)/$(PROJECT_NAME)-$(ARCH)"
 
 run: terraform-tools
 	PATH="$(TERRAFORM_HOME)/bin:$$PATH" TF_CLI_CONFIG_FILE="$(TERRAFORM_HOME)/terraformrc" go run ./cmd/provider
 
-.PHONY: test-runtime terraform-tools submodules pull-docs config/schema.json run
+.PHONY: test-terraform-permissions test-runtime terraform-tools submodules pull-docs config/schema.json run
