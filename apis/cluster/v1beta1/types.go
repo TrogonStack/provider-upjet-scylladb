@@ -3,24 +3,47 @@ package v1beta1
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	namespaced "github.com/TrogonStack/provider-upjet-scylladb/apis/namespaced/v1beta1"
 	xpv2 "github.com/crossplane/crossplane/apis/v2/core/v2"
 )
 
+// AuthenticationMode selects the CQL authentication exchange.
+type AuthenticationMode = namespaced.AuthenticationMode
+
+const (
+	AuthenticationModeCertificate = namespaced.AuthenticationModeCertificate
+	AuthenticationModePassword    = namespaced.AuthenticationModePassword
+)
+
 // A ProviderConfigSpec defines the desired state of a ProviderConfig.
+// +kubebuilder:validation:XValidation:rule="!has(self.passwordSecretRef) || (has(self.authMode) && self.authMode == 'Password')",message="passwordSecretRef requires Password authMode"
+// +kubebuilder:validation:XValidation:rule="has(self.credentials.secretRef.namespace) && size(self.credentials.secretRef.namespace) > 0",message="cluster configuration requires an explicit credential Secret namespace"
+// +kubebuilder:validation:XValidation:rule="!has(self.passwordSecretRef) || (has(self.passwordSecretRef.namespace) && size(self.passwordSecretRef.namespace) > 0)",message="cluster configuration requires an explicit password Secret namespace"
 type ProviderConfigSpec struct {
 	// Host is the CQL endpoint, including the TLS port, e.g. db.example.org:9142.
 	// +kubebuilder:validation:MinLength=1
 	Host string `json:"host"`
 
+	// AuthMode selects certificate or password authentication over verified TLS.
+	// +kubebuilder:validation:Enum=Certificate;Password
+	// +kubebuilder:default=Certificate
+	// +optional
+	AuthMode AuthenticationMode `json:"authMode,omitempty"`
+
+	// PasswordSecretRef selects a separate Secret containing username and password.
+	// If omitted in Password mode, both keys come from Credentials.SecretRef.
+	// +optional
+	PasswordSecretRef *TLSSecretReference `json:"passwordSecretRef,omitempty"`
+
 	// SystemAuthKeyspace overrides the Terraform provider's default auth keyspace.
 	// +optional
 	SystemAuthKeyspace string `json:"systemAuthKeyspace,omitempty"`
 
-	// Credentials select the CA bundle, client certificate and key for mutual TLS.
+	// Credentials select the CA bundle and optional client certificate, plus password credentials when no separate Secret is selected.
 	Credentials ProviderCredentials `json:"credentials"`
 }
 
-// ProviderCredentials select a Kubernetes Secret containing ca.crt, tls.crt and tls.key.
+// ProviderCredentials select the Kubernetes Secret containing connection credentials.
 type ProviderCredentials struct {
 	// Source of the provider credentials.
 	// +kubebuilder:validation:Enum=Secret
@@ -30,7 +53,7 @@ type ProviderCredentials struct {
 	SecretRef TLSSecretReference `json:"secretRef"`
 }
 
-// TLSSecretReference identifies the Secret used for CQL mutual TLS.
+// TLSSecretReference identifies a Secret used for CQL connection credentials.
 type TLSSecretReference struct {
 	// Name of the Secret.
 	// +kubebuilder:validation:MinLength=1

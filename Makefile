@@ -3,7 +3,7 @@ PROJECT_REPO := github.com/TrogonStack/$(PROJECT_NAME)
 
 export TERRAFORM_VERSION := 1.5.7
 export TERRAFORM_PROVIDER_SOURCE := trogonstack/scylladb
-export TERRAFORM_PROVIDER_VERSION := 0.1.0
+export TERRAFORM_PROVIDER_VERSION := 0.2.0-dev
 TERRAFORM_PROVIDER_COMMIT := $(shell cat upstream/REVISION)
 PLATFORMS ?= linux_amd64 linux_arm64
 
@@ -83,10 +83,11 @@ run: terraform-tools
 .PHONY: test-terraform-contract test-runtime terraform-tools submodules verify-terraform-source config/schema.json run
 
 E2E_ENGINE ?= scylla
+E2E_AUTH_MODE ?= certificate
 
 test-e2e: build $(KIND) $(KUBECTL) $(HELM) $(CROSSPLANE_CLI)
 	KIND="$(KIND)" KUBECTL="$(KUBECTL)" HELM="$(HELM)" CROSSPLANE_CLI="$(CROSSPLANE_CLI)" \
 		E2E_PACKAGE="$(XPKG_OUTPUT_DIR)/$(PLATFORM)/$(PROJECT_NAME)-$(VERSION).xpkg" \
-		test/e2e/run.sh "$(E2E_ENGINE)"
+		test/e2e/run.sh "$(E2E_ENGINE)" "$(E2E_AUTH_MODE)"
 
 .PHONY: test-e2e

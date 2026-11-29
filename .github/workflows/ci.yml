@@ -26,6 +26,8 @@ jobs:
         run: make test-terraform-contract
       - name: Test provider
         run: go test ./...
+      - name: Verify diagnostic credential redaction
+        run: python3 -B -m unittest discover -s test/e2e -p 'test_*.py'
 
   package:
     strategy:
@@ -54,6 +56,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [cassandra, scylla]
+        auth_mode: [certificate, password, password-mtls]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -64,5 +67,5 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
-      - name: Verify the installed provider against mutual-TLS databases
-        run: make test-e2e PLATFORM=linux_amd64 E2E_ENGINE=${{ matrix.engine }}
+      - name: Verify installed provider authentication and reconciliation
+        run: make test-e2e PLATFORM=linux_amd64 E2E_ENGINE=${{ matrix.engine }} E2E_AUTH_MODE=${{ matrix.auth_mode }}

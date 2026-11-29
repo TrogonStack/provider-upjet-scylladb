@@ -4,15 +4,28 @@ Manage CQL roles and permissions on an existing ScyllaDB or Apache Cassandra dat
 
 ## Connect to a database
 
-Use a CQL endpoint that requires mutual TLS. The client certificate must map to a database role with permission to inspect and manage the requested objects. The endpoint must match the server certificate.
+Use a TLS CQL endpoint whose server certificate matches `spec.host`. Every authentication mode verifies the server against the Secret's `ca.crt`; plaintext connections and skipped certificate verification are not supported.
 
-1. Provision a Kubernetes Secret containing the CA bundle in `ca.crt`, the client certificate chain in `tls.crt`, and its private key in `tls.key`.
-1. Set `spec.host` and the Secret name in the [namespaced ProviderConfig](examples/namespaced/providerconfig/providerconfig.yaml). Place both objects in the same namespace. Cluster administrators can also configure a [ClusterProviderConfig](examples/namespaced/providerconfig/clusterproviderconfig.yaml) with an explicit Secret namespace.
-1. Apply the [Role](examples/namespaced/access/role.yaml) and [Grant](examples/namespaced/access/grant.yaml) examples to grant read access to an existing keyspace. Change the namespace and keyspace to match your database.
+`spec.authMode` selects `Certificate` or `Password`. Existing configurations that omit it keep certificate authentication. The referenced Secret must contain:
 
-ScyllaDB uses `system` as the default authorization keyspace in this provider. For Apache Cassandra 5, configure `spec.systemAuthKeyspace: system_auth` and map the client certificate identity to a database role using Cassandra's native certificate authenticator.
+| Mode | Required Secret keys | Optional Secret keys |
+| --- | --- | --- |
+| `Certificate` | `ca.crt`, `tls.crt`, `tls.key` | |
+| `Password` | `ca.crt`, `username`, `password` | `tls.crt` and `tls.key` together |
 
-The controller reads the TLS Secret on reconciliation. Each managed resource gets a private temporary directory for the certificate files used by its Terraform process. A certificate rotation takes effect on a subsequent reconciliation. Restrict who can create ProviderConfigs and who can use a cluster-wide database identity.
+For certificate authentication, the client certificate must map to a database role with permission to inspect and manage the requested objects. For password authentication, the server must support password login. A TLS client certificate can also be supplied when the server requires mutual TLS independently of its CQL authentication method. A failed login does not switch authentication modes.
+
+1. Provision the credential Secret. Keep credential values in Secrets, rather than ProviderConfigs or managed resource manifests.
+1. Set `spec.host`, `spec.authMode`, and the Secret reference in a [namespaced ProviderConfig](examples/namespaced/providerconfig/providerconfig.yaml) or [password ProviderConfig](examples/namespaced/providerconfig/password-providerconfig.yaml). A namespaced configuration can only read Secrets in its own namespace.
+1. Apply the [Role](examples/namespaced/access/role.yaml) and [Grant](examples/namespaced/access/grant.yaml) examples for an existing keyspace. Change the namespace and keyspace to match your database.
+
+Use `spec.passwordSecretRef` when a separate Secret supplies `username` and `password`; `credentials.secretRef` then supplies only the CA and any TLS client certificate. Without `passwordSecretRef`, password mode reads all credential keys from `credentials.secretRef`. An explicitly selected password Secret is authoritative: missing or invalid values fail rather than falling back to another Secret.
+
+[ClusterProviderConfig](examples/namespaced/providerconfig/password-clusterproviderconfig.yaml) and [cluster-scoped ProviderConfig](examples/cluster/providerconfig/password-providerconfig.yaml) references require explicit Secret namespaces. Restrict who can create or reference configurations that use a shared database identity.
+
+ScyllaDB uses `system` as the default authorization keyspace. Set `spec.systemAuthKeyspace: system_auth` for Apache Cassandra. Cassandra certificate authentication additionally requires a native certificate-to-role mapping.
+
+The controller reads Secrets on reconciliation. Each managed resource uses private credential files, and Terraform receives only file paths. New Secret versions create immutable bundles so an in-flight operation can finish with its original credentials. Credential rotation takes effect on a subsequent reconciliation; it does not update passwords of managed database roles.
 
 ## Resource ownership
 
@@ -40,11 +53,11 @@ make build
 Run the installed-provider acceptance against disposable Docker databases and a kind cluster:
 
 ```sh
-make test-e2e E2E_ENGINE=scylla
-make test-e2e E2E_ENGINE=cassandra
+make test-e2e E2E_ENGINE=scylla E2E_AUTH_MODE=certificate
+make test-e2e E2E_ENGINE=cassandra E2E_AUTH_MODE=password-mtls
 ```
 
-Each run installs the built Crossplane package, checks resource lifecycle and drift repair in namespaced and cluster scopes through direct CQL queries, and removes its cluster and fixtures. The database fixture source comes from the same pinned Terraform provider revision as the embedded plugin. CI runs the database engines independently.
+Each run installs the built Crossplane package, checks resource lifecycle and drift repair in namespaced and cluster scopes through direct CQL queries, and removes its cluster and fixtures. The database fixture source comes from the same pinned Terraform provider revision as the embedded plugin. CI runs both engines with certificate login, password login over TLS, and password login with mutual TLS. Password cases additionally verify failed-login recovery, separate Secret rotation and CA rejection without exposing credentials in diagnostic artifacts.
 
 The runtime image embeds Terraform and the database plugin for Linux AMD64 and ARM64. The image installs the plugin from its local mirror, including on networks without access to the Terraform Registry.
 

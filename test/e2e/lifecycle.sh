@@ -26,7 +26,10 @@ esac
 
 cql_command=(docker exec "$CQL_CONTAINER" cqlsh --ssl --cqlshrc=/tmp/cql-provider-cqlshrc)
 case $CQL_ENGINE in
-    cassandra) auth_keyspace=system_auth; cql_command+=(-u certificate -p ignored) ;;
+    cassandra)
+        auth_keyspace=system_auth
+        if [[ ${CQL_AUTH_MODE:-certificate} == certificate ]]; then cql_command+=(-u certificate -p ignored); fi
+        ;;
     scylla) auth_keyspace=system ;;
     *) echo "Unknown database engine: $CQL_ENGINE" >&2; exit 2 ;;
 esac
@@ -112,9 +115,7 @@ cleanup() {
     trap - EXIT
     set +e
     if (( result != 0 )); then
-        echo "Lifecycle failed for $CQL_ENGINE/$scope; managed resource conditions:" >&2
-        "${k[@]}" get "roles.$group,grants.$group,keyspacegrants.$group,tablegrants.$group" --selector "$label" \
-            -o 'jsonpath={range .items[*]}{.kind}{" "}{.metadata.name}{": "}{.status.conditions}{"\n"}{end}' >&2
+        echo "Lifecycle failed for $CQL_ENGINE/$scope; the runner collects sanitized diagnostics" >&2
     fi
     "${k[@]}" delete "grants.$group,tablegrants.$group,keyspacegrants.$group" --selector "$label" --ignore-not-found --timeout=90s || result=1
     "${k[@]}" delete "roles.$group" --selector "$label" --ignore-not-found --timeout=90s || result=1
@@ -200,4 +201,4 @@ done
 
 "${k[@]}" delete "roles.$group/$role" --timeout=180s
 wait_role absent
-echo "Verified Role, Grant, KeyspaceGrants and TableGrants lifecycle and drift repair for $CQL_ENGINE/$scope"
+echo "Verified Role, Grant, KeyspaceGrants and TableGrants lifecycle and drift repair for $CQL_ENGINE/${CQL_AUTH_MODE:-certificate}/$scope"
