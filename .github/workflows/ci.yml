@@ -48,3 +48,21 @@ jobs:
         run: make build PLATFORM=${{ matrix.platform }}
       - name: Verify the embedded Terraform provider offline
         run: make test-runtime PLATFORM=${{ matrix.platform }}
+
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [cassandra, scylla]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Verify the installed provider against mutual-TLS databases
+        run: make test-e2e PLATFORM=linux_amd64 E2E_ENGINE=${{ matrix.engine }}

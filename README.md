@@ -37,6 +37,15 @@ make test-terraform-contract
 make build
 ```
 
+Run the installed-provider acceptance against disposable Docker databases and a kind cluster:
+
+```sh
+make test-e2e E2E_ENGINE=scylla
+make test-e2e E2E_ENGINE=cassandra
+```
+
+Each run installs the built Crossplane package, checks resource lifecycle and drift repair in namespaced and cluster scopes through direct CQL queries, and removes its cluster and fixtures. The database fixture source comes from the same pinned Terraform provider revision as the embedded plugin. CI runs the database engines independently.
+
 The runtime image embeds Terraform and the database plugin for Linux AMD64 and ARM64. The image installs the plugin from its local mirror, including on networks without access to the Terraform Registry.
 
 The plugin source and resource documentation come from the [TrogonStack Terraform provider](https://github.com/TrogonStack/terraform-provider-scylladb). To update the dependency, run the following commands with a local checkout and a reviewed commit from that repository. Review the source snapshot, generated APIs and CRDs together.
