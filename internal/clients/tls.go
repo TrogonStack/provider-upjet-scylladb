@@ -29,7 +29,7 @@ func configureTLS(tempDir string, uid types.UID, spec *namespacedv1beta1.Provide
 		return nil, errors.New("host must contain a DNS name or IP address and TCP port")
 	}
 
-	configuration := terraform.ProviderConfiguration{"host": spec.Host, "skip_host_verification": false}
+	configuration := terraform.ProviderConfiguration{"host": spec.Host}
 	if spec.SystemAuthKeyspace != "" {
 		if !keyspaceIdentifier.MatchString(spec.SystemAuthKeyspace) {
 			return nil, errors.New("systemAuthKeyspace must be an unquoted CQL identifier")

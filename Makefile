@@ -2,10 +2,9 @@ PROJECT_NAME := provider-upjet-scylladb
 PROJECT_REPO := github.com/TrogonStack/$(PROJECT_NAME)
 
 export TERRAFORM_VERSION := 1.5.7
-export TERRAFORM_PROVIDER_SOURCE := retailnext/scylladb
-export TERRAFORM_PROVIDER_VERSION := 0.1.5
-export TERRAFORM_PROVIDER_COMMIT := 891a2c8e352b07c25f7fcc02a72143408a0ba654
-export TERRAFORM_DOCS_PATH := docs/resources
+export TERRAFORM_PROVIDER_SOURCE := trogonstack/scylladb
+export TERRAFORM_PROVIDER_VERSION := 0.1.0
+TERRAFORM_PROVIDER_COMMIT := $(shell cat upstream/REVISION)
 PLATFORMS ?= linux_amd64 linux_arm64
 
 -include build/makelib/common.mk
@@ -35,22 +34,16 @@ submodules:
 	git submodule update --init --recursive
 
 IMAGE_FILES := cluster/images/$(PROJECT_NAME)
-TERRAFORM_TOOLS := $(CACHE_DIR)/terraform/$(TERRAFORM_VERSION)-$(TERRAFORM_PROVIDER_VERSION)
+TERRAFORM_TOOLS := $(CACHE_DIR)/terraform/$(TERRAFORM_VERSION)-$(TERRAFORM_PROVIDER_VERSION)-$(TERRAFORM_PROVIDER_COMMIT)
 TERRAFORM_HOME := $(TERRAFORM_TOOLS)/$(SAFEHOST_PLATFORM)
 TERRAFORM := $(TERRAFORM_HOME)/bin/terraform
-DOWNSTREAM_PATCHES := $(sort $(wildcard $(ROOT_DIR)/patches/retailnext-scylladb-v$(TERRAFORM_PROVIDER_VERSION)*.patch))
-DOCS_CHECKOUT := $(WORK_DIR)/$(TERRAFORM_PROVIDER_SOURCE)
+TERRAFORM_SOURCE := $(ROOT_DIR)/upstream/terraform-provider-scylladb
 
-pull-docs:
-	@if [ ! -d "$(DOCS_CHECKOUT)/.git" ]; then \
-		mkdir -p "$(dir $(DOCS_CHECKOUT))" && git clone --quiet --depth 1 --branch "v$(TERRAFORM_PROVIDER_VERSION)" https://github.com/retailnext/terraform-provider-scylladb "$(DOCS_CHECKOUT)"; \
-	fi
-	@if [ "$$(git -C "$(DOCS_CHECKOUT)" rev-parse HEAD)" != "$(TERRAFORM_PROVIDER_COMMIT)" ]; then \
-		git -C "$(DOCS_CHECKOUT)" fetch --depth 1 origin "$(TERRAFORM_PROVIDER_COMMIT)" && git -C "$(DOCS_CHECKOUT)" checkout --detach "$(TERRAFORM_PROVIDER_COMMIT)"; \
-	fi
+verify-terraform-source:
+	python3 hack/terraform-source.py verify
 
-$(TERRAFORM_TOOLS)/%/.ready: Makefile hack/build-terraform.sh hack/prepare-terraform-source.sh hack/terraform-SHA256SUMS hack/terraform-LICENSE $(IMAGE_FILES)/terraformrc.hcl $(DOWNSTREAM_PATCHES) | pull-docs
-	hack/build-terraform.sh "$(@D)" "$*" "$(DOCS_CHECKOUT)" $(DOWNSTREAM_PATCHES)
+$(TERRAFORM_TOOLS)/%/.ready: Makefile hack/build-terraform.sh hack/terraform-SHA256SUMS hack/terraform-LICENSE $(IMAGE_FILES)/terraformrc.hcl upstream/REVISION upstream/SHA256SUMS | verify-terraform-source
+	hack/build-terraform.sh "$(@D)" "$*" "$(TERRAFORM_SOURCE)"
 	sed 's|/terraform/provider-mirror|$(@D)/provider-mirror|' $(IMAGE_FILES)/terraformrc.hcl > "$(@D)/terraformrc"
 	touch "$@"
 
@@ -75,13 +68,10 @@ $(GOIMPORTS): go.mod
 	@mkdir -p "$(TOOLS_HOST_DIR)"
 	GOOS=$(HOSTOS) GOARCH=$(SAFEHOSTARCH) go build -o "$@" golang.org/x/tools/cmd/goimports
 
-generate.init: config/schema.json pull-docs $(GOIMPORTS)
+generate.init: config/schema.json $(GOIMPORTS)
 
-test-terraform-permissions: pull-docs
-	@set -eu; work=$$(mktemp -d); trap 'rm -rf "$$work"' EXIT; \
-		hack/prepare-terraform-source.sh "$$work" "$(DOCS_CHECKOUT)" $(DOWNSTREAM_PATCHES); \
-		cd "$$work"; \
-		GOOS=$(HOSTOS) GOARCH=$(SAFEHOSTARCH) go test -mod=readonly ./scylladb -run '^Test(CassandraAuthoritativePermissions|ApplyAuthoritativeGrant)$$' -count=1
+test-terraform-contract: terraform-tools
+	TEST_TERRAFORM="$(TERRAFORM)" TF_CLI_CONFIG_FILE="$(TERRAFORM_HOME)/terraformrc" go test ./internal/clients -run '^TestTerraformWireContract$$' -count=1
 
 test-runtime:
 	hack/test-image.sh "$(BUILD_REGISTRY)/$(PROJECT_NAME)-$(ARCH)"
@@ -89,4 +79,4 @@ test-runtime:
 run: terraform-tools
 	PATH="$(TERRAFORM_HOME)/bin:$$PATH" TF_CLI_CONFIG_FILE="$(TERRAFORM_HOME)/terraformrc" go run ./cmd/provider
 
-.PHONY: test-terraform-permissions test-runtime terraform-tools submodules pull-docs config/schema.json run
+.PHONY: test-terraform-contract test-runtime terraform-tools submodules verify-terraform-source config/schema.json run

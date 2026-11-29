@@ -34,9 +34,9 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: KeyspaceGrants is the Schema for the KeyspaceGrantss API. Authoritatively
-          manages all grants on a keyspace. Any existing grants not specified in grant
-          blocks are revoked on apply.
+        description: KeyspaceGrants is the Schema for the KeyspaceGrantss API. Manages
+          all direct grants on this keyspace. Omit grant blocks to revoke all direct
+          grants on this resource. Inherited permissions are outside its scope.
         properties:
           apiVersion:
             description: |-
@@ -62,22 +62,22 @@ spec:
                 properties:
                   grant:
                     description: |-
-                      (Block Set) Privileges to grant to a role on the keyspace. (see below for nested schema)
-                      Privileges to grant to a role on the keyspace.
+                      (Block Set) Direct privileges for one role. Each role can appear once. (see below for nested schema)
+                      Direct privileges for one role. Each role can appear once.
                     items:
                       properties:
                         privileges:
                           description: |-
-                            (Set of String) Privileges to grant (e.g. ALTER, SELECT, MODIFY).
-                            Privileges to grant (e.g. ALTER, SELECT, MODIFY).
+                            (Set of String) Nonempty set of uppercase CQL privileges.
+                            Nonempty set of uppercase CQL privileges.
                           items:
                             type: string
                           type: array
                           x-kubernetes-list-type: set
                         role:
                           description: |-
-                            (String) Role to receive the privileges.
-                            Role to receive the privileges.
+                            (String) Role that receives these privileges.
+                            Role that receives these privileges.
                           type: string
                         roleRef:
                           description: Reference to a Role in access to populate role.
@@ -177,22 +177,22 @@ spec:
                 properties:
                   grant:
                     description: |-
-                      (Block Set) Privileges to grant to a role on the keyspace. (see below for nested schema)
-                      Privileges to grant to a role on the keyspace.
+                      (Block Set) Direct privileges for one role. Each role can appear once. (see below for nested schema)
+                      Direct privileges for one role. Each role can appear once.
                     items:
                       properties:
                         privileges:
                           description: |-
-                            (Set of String) Privileges to grant (e.g. ALTER, SELECT, MODIFY).
-                            Privileges to grant (e.g. ALTER, SELECT, MODIFY).
+                            (Set of String) Nonempty set of uppercase CQL privileges.
+                            Nonempty set of uppercase CQL privileges.
                           items:
                             type: string
                           type: array
                           x-kubernetes-list-type: set
                         role:
                           description: |-
-                            (String) Role to receive the privileges.
-                            Role to receive the privileges.
+                            (String) Role that receives these privileges.
+                            Role that receives these privileges.
                           type: string
                         roleRef:
                           description: Reference to a Role in access to populate role.
@@ -342,27 +342,28 @@ spec:
                 properties:
                   grant:
                     description: |-
-                      (Block Set) Privileges to grant to a role on the keyspace. (see below for nested schema)
-                      Privileges to grant to a role on the keyspace.
+                      (Block Set) Direct privileges for one role. Each role can appear once. (see below for nested schema)
+                      Direct privileges for one role. Each role can appear once.
                     items:
                       properties:
                         privileges:
                           description: |-
-                            (Set of String) Privileges to grant (e.g. ALTER, SELECT, MODIFY).
-                            Privileges to grant (e.g. ALTER, SELECT, MODIFY).
+                            (Set of String) Nonempty set of uppercase CQL privileges.
+                            Nonempty set of uppercase CQL privileges.
                           items:
                             type: string
                           type: array
                           x-kubernetes-list-type: set
                         role:
                           description: |-
-                            (String) Role to receive the privileges.
-                            Role to receive the privileges.
+                            (String) Role that receives these privileges.
+                            Role that receives these privileges.
                           type: string
                       type: object
                     type: array
                   id:
-                    description: (String) The keyspace name.
+                    description: (String) Name of the keyspace, or keyspace.table
+                      for a table.
                     type: string
                 type: object
               conditions:

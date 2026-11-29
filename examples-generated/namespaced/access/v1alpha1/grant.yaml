@@ -4,17 +4,17 @@ metadata:
   annotations:
     meta.upbound.io/example-id: access/v1alpha1/grant
   labels:
-    testing.upbound.io/example-name: admin_alter_cycling
-  name: admin-alter-cycling
+    testing.upbound.io/example-name: read_catalog
+  name: read-catalog
   namespace: crossplane-system
 spec:
   forProvider:
-    keyspace: cycling
-    privilege: ALTER
+    keyspace: catalog
+    privilege: SELECT
     resourceType: KEYSPACE
     roleNameSelector:
       matchLabels:
-        testing.upbound.io/example-name: admin
+        testing.upbound.io/example-name: reader
 
 ---
 
@@ -24,8 +24,8 @@ metadata:
   annotations:
     meta.upbound.io/example-id: access/v1alpha1/grant
   labels:
-    testing.upbound.io/example-name: admin
-  name: admin
+    testing.upbound.io/example-name: reader
+  name: reader
   namespace: crossplane-system
 spec:
   forProvider:
