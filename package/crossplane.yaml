@@ -1,0 +1,13 @@
+apiVersion: meta.pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-upjet-scylladb
+  annotations:
+    meta.crossplane.io/source: github.com/TrogonStack/provider-upjet-scylladb
+    meta.crossplane.io/license: Apache-2.0
+    meta.crossplane.io/description: Manage ScyllaDB roles and permissions through Crossplane.
+spec:
+  crossplane:
+    version: ">=v2.0.0"
+  capabilities:
+    - SafeStart

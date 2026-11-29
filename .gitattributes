@@ -1,0 +1,2 @@
+*.patch -whitespace
+hack/terraform-LICENSE -whitespace

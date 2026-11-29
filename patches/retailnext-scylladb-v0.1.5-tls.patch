@@ -1,0 +1,152 @@
+diff --git a/scylladb/session.go b/scylladb/session.go
+index 97fa234..bb3b25d 100644
+--- a/scylladb/session.go
++++ b/scylladb/session.go
+@@ -17,6 +17,7 @@ import (
+ )
+ 
+ type Cluster struct {
++	tlsServerName          string
+ 	Cluster                *gocql.ClusterConfig
+ 	SystemAuthKeyspaceName string
+ 	Session                *gocql.Session
+@@ -115,6 +116,16 @@ func NewClusterConfig(hosts []string) (newCluster *Cluster, err error) {
+ func NewClusterConfigWithProxy(hosts []string, proxyAddr string) (newCluster *Cluster, err error) {
+ 	var clusterHostDialer gocql.HostDialer
+ 
++	// gocql may resolve a contact point to an IP before the TLS handshake.
++	// Keep the configured endpoint identity, including when a proxy changes the dial address.
++	var tlsServerName string
++	if len(hosts) == 1 {
++		tlsServerName = hosts[0]
++		if hostname, _, err := net.SplitHostPort(tlsServerName); err == nil {
++			tlsServerName = hostname
++		}
++	}
++
+ 	// if proxyAddr is not provided as an argument, check environment variables
+ 	if proxyAddr == "" {
+ 		proxyAddr = httpProxyEnv.Get()
+@@ -137,6 +148,7 @@ func NewClusterConfigWithProxy(hosts []string, proxyAddr string) (newCluster *Cl
+ 	cluster.NumConns = 1
+ 	return &Cluster{
+ 		Cluster:                cluster,
++		tlsServerName:          tlsServerName,
+ 		SystemAuthKeyspaceName: "system_auth",
+ 	}, nil
+ }
+@@ -161,6 +173,22 @@ func (c *Cluster) SetSystemAuthKeyspace(name string) {
+ 	c.SystemAuthKeyspaceName = name
+ }
+ 
++// Cassandra's certificate authenticator authenticates the peer from the TLS
++// session but still requires a credential-free CQL AUTH_RESPONSE at startup.
++type certificateAuthenticator struct{ responded bool }
++
++func (a certificateAuthenticator) Challenge(challenge []byte) ([]byte, gocql.Authenticator, error) {
++	if !a.responded {
++		switch string(challenge) {
++		case "org.apache.cassandra.auth.MutualTlsAuthenticator", "org.apache.cassandra.auth.MutualTlsWithPasswordFallbackAuthenticator":
++			return []byte{}, certificateAuthenticator{responded: true}, nil
++		}
++	}
++	return nil, nil, errors.New("unexpected CQL authentication challenge for client certificate")
++}
++
++func (certificateAuthenticator) Success([]byte) error { return nil }
++
+ func (c *Cluster) SetTLS(caCert, clientCert, clientKey []byte, enableHostVerification bool) error {
+ 	caCertPool := x509.NewCertPool()
+ 	if ok := caCertPool.AppendCertsFromPEM(caCert); !ok {
+@@ -169,6 +197,7 @@ func (c *Cluster) SetTLS(caCert, clientCert, clientKey []byte, enableHostVerific
+ 
+ 	tlsConfig := &tls.Config{
+ 		RootCAs:            caCertPool,
++		ServerName:         c.tlsServerName,
+ 		InsecureSkipVerify: !enableHostVerification,
+ 	}
+ 
+@@ -177,6 +206,9 @@ func (c *Cluster) SetTLS(caCert, clientCert, clientKey []byte, enableHostVerific
+ 		if err != nil {
+ 			return err
+ 		}
++		if c.Cluster.Authenticator == nil {
++			c.Cluster.Authenticator = certificateAuthenticator{}
++		}
+ 		tlsConfig.Certificates = []tls.Certificate{cert}
+ 		tlsConfig.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+ 			return &cert, nil
+diff --git a/scylladb/session_test.go b/scylladb/session_test.go
+index 295e015..24f705c 100644
+--- a/scylladb/session_test.go
++++ b/scylladb/session_test.go
+@@ -197,3 +197,69 @@ func TestCreateProxyHostMap(t *testing.T) {
+ 		})
+ 	}
+ }
++
++func TestSetTLS_VerifiesConfiguredEndpoint(t *testing.T) {
++	for _, tc := range []struct{ host, serverName string }{
++		{"db.example.org:9142", "db.example.org"},
++		{"db.example.org", "db.example.org"},
++		{"[::1]:9142", "::1"},
++	} {
++		t.Run(tc.host, func(t *testing.T) {
++			cluster, err := NewClusterConfig([]string{tc.host})
++			if err != nil {
++				t.Fatal(err)
++			}
++			if err := cluster.SetTLS(caCertPEM, nil, nil, true); err != nil {
++				t.Fatal(err)
++			}
++			if cluster.Cluster.SslOpts.ServerName != tc.serverName || cluster.Cluster.SslOpts.InsecureSkipVerify {
++				t.Fatal("TLS must verify the configured endpoint")
++			}
++		})
++	}
++}
++
++func TestSetTLS_CertificateAuthenticator(t *testing.T) {
++	newCluster := func() *Cluster {
++		t.Helper()
++		cluster, err := NewClusterConfig([]string{"localhost:9142"})
++		if err != nil {
++			t.Fatal(err)
++		}
++		return cluster
++	}
++	cluster := newCluster()
++	if err := cluster.SetTLS(caCertPEM, clientCertPEM, clientKeyPEM, true); err != nil {
++		t.Fatal(err)
++	}
++	auth := cluster.Cluster.Authenticator
++	if auth == nil {
++		t.Fatal("native CQL certificate authentication requires a challenge responder")
++	}
++	for _, name := range []string{"org.apache.cassandra.auth.MutualTlsAuthenticator", "org.apache.cassandra.auth.MutualTlsWithPasswordFallbackAuthenticator"} {
++		response, next, err := auth.Challenge([]byte(name))
++		if err != nil || len(response) != 0 || next == nil {
++			t.Fatal("expected credential-free certificate response")
++		}
++		if _, _, err := next.Challenge([]byte(name)); err == nil {
++			t.Fatal("unexpected second challenge")
++		}
++		if err := next.Success(nil); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if _, _, err := auth.Challenge([]byte("org.apache.cassandra.auth.PasswordAuthenticator")); err == nil {
++		t.Fatal("unexpected authenticator must fail")
++	}
++	cluster = newCluster()
++	if err := cluster.SetTLS(caCertPEM, nil, nil, true); err != nil || cluster.Cluster.Authenticator != nil {
++		t.Fatal("server-only TLS must keep the existing authentication policy")
++	}
++	cluster.SetUserPasswordAuth("test", "")
++	if err := cluster.SetTLS(caCertPEM, clientCertPEM, clientKeyPEM, true); err != nil {
++		t.Fatal(err)
++	}
++	if _, _, err := cluster.Cluster.Authenticator.Challenge([]byte("org.apache.cassandra.auth.PasswordAuthenticator")); err != nil {
++		t.Fatal("explicit authentication must be preserved")
++	}
++}

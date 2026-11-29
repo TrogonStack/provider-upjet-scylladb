@@ -1,0 +1,11 @@
+apiVersion: scylladb.crossplane.io/v1beta1
+kind: ProviderConfig
+metadata:
+  name: database
+spec:
+  host: scylla.example.org:9142
+  credentials:
+    source: Secret
+    secretRef:
+      name: database-client-tls
+      namespace: crossplane-system

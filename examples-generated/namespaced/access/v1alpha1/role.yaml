@@ -1,0 +1,13 @@
+apiVersion: access.scylladb.m.crossplane.io/v1alpha1
+kind: Role
+metadata:
+  annotations:
+    meta.upbound.io/example-id: access/v1alpha1/role
+  labels:
+    testing.upbound.io/example-name: admin
+  name: admin
+  namespace: crossplane-system
+spec:
+  forProvider:
+    canLogin: false
+    isSuperuser: true

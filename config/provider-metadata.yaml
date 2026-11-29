@@ -1,0 +1,168 @@
+name: retailnext/scylladb
+resources:
+    scylladb_grant:
+        subCategory: ""
+        description: Manages a privilege grant on a ScyllaDB resource.
+        name: scylladb_grant
+        title: Resource scylladb_grant - scylladb
+        examples:
+            - name: admin_alter_cycling
+              manifest: |-
+                {
+                  "keyspace": "cycling",
+                  "privilege": "ALTER",
+                  "resource_type": "KEYSPACE",
+                  "role_name": "${scylladb_role.admin.role}"
+                }
+              references:
+                role_name: scylladb_role.admin.role
+              dependencies:
+                scylladb_role.admin: |-
+                    {
+                      "can_login": false,
+                      "is_superuser": false,
+                      "role": "admin"
+                    }
+        argumentDocs:
+            id: (String) The ID of the grant.
+            identifier: (String) The identifier of the resource (e.g., table name).
+            keyspace: (String) The keyspace of the resource.
+            permissions: (List of String) The recorded permission for the grant
+            privilege: (String) The privilege to grant.
+            resource_type: (String) The type of resource (e.g., ALL KEYSPACES, KEYSPACE, TABLE).
+            role_name: (String) The role to which the privilege is granted.
+        importStatements:
+            - |-
+              # Import a Grant resource for a specific table with SELECT permission
+              terraform import scylladb_grant.example "admin|SELECT|TABLE|cycling|races"
+
+              # Import a Grant resource for a keyspace with ALTER permission
+              terraform import scylladb_grant.example "admin|ALTER|KEYSPACE|cycling|"
+
+              # Import a Grant resource for all keyspaces with MODIFY permission
+              terraform import scylladb_grant.example "admin|MODIFY|ALL KEYSPACES||"
+    scylladb_keyspace_grants:
+        subCategory: ""
+        description: Authoritatively manages all grants on a keyspace. Any existing grants not specified in grant blocks are revoked on apply.
+        name: scylladb_keyspace_grants
+        title: Resource scylladb_keyspace_grants - scylladb
+        examples:
+            - name: cycling
+              manifest: |-
+                {
+                  "grant": [
+                    {
+                      "privileges": [
+                        "ALTER",
+                        "MODIFY",
+                        "SELECT"
+                      ],
+                      "role": "${scylladb_role.admin.role}"
+                    },
+                    {
+                      "privileges": [
+                        "SELECT"
+                      ],
+                      "role": "${scylladb_role.readonly.role}"
+                    }
+                  ],
+                  "keyspace": "cycling"
+                }
+              references:
+                grant.role: scylladb_role.readonly.role
+              dependencies:
+                scylladb_role.admin: |-
+                    {
+                      "can_login": false,
+                      "role": "admin"
+                    }
+                scylladb_role.readonly: |-
+                    {
+                      "can_login": false,
+                      "role": "readonly"
+                    }
+        argumentDocs:
+            grant: (Block Set) Privileges to grant to a role on the keyspace. (see below for nested schema)
+            id: (String) The keyspace name.
+            keyspace: (String) The keyspace to manage grants for.
+            privileges: (Set of String) Privileges to grant (e.g. ALTER, SELECT, MODIFY).
+            role: (String) Role to receive the privileges.
+        importStatements:
+            - |-
+              # Import a keyspace grants resource by specifying the keyspace name.
+              terraform import scylladb_keyspace_grants.example keyspace_name
+    scylladb_role:
+        subCategory: ""
+        description: Manages a ScyllaDB role.
+        name: scylladb_role
+        title: Resource scylladb_role - scylladb
+        examples:
+            - name: admin
+              manifest: |-
+                {
+                  "can_login": false,
+                  "is_superuser": true,
+                  "role": "admin"
+                }
+        argumentDocs:
+            can_login: (Boolean) whether a user can login as a role
+            id: (String) The name of the role to look up.
+            is_superuser: (Boolean) whether the role is a superuser
+            member_of: (List of String) a list of members of the role
+            role: (String) The name of the role
+        importStatements:
+            - |-
+              # Import a role resource by specifying the role name.
+              terraform import scylladb_role.admin admin
+    scylladb_table_grants:
+        subCategory: ""
+        description: Authoritatively manages all grants on a table. Any existing grants not specified in grant blocks are revoked on apply.
+        name: scylladb_table_grants
+        title: Resource scylladb_table_grants - scylladb
+        examples:
+            - name: cycling_cyclist_name
+              manifest: |-
+                {
+                  "grant": [
+                    {
+                      "privileges": [
+                        "ALTER",
+                        "MODIFY",
+                        "SELECT"
+                      ],
+                      "role": "${scylladb_role.admin.role}"
+                    },
+                    {
+                      "privileges": [
+                        "SELECT"
+                      ],
+                      "role": "${scylladb_role.readonly.role}"
+                    }
+                  ],
+                  "keyspace": "cycling",
+                  "table": "cyclist_name"
+                }
+              references:
+                grant.role: scylladb_role.readonly.role
+              dependencies:
+                scylladb_role.admin: |-
+                    {
+                      "can_login": false,
+                      "role": "admin"
+                    }
+                scylladb_role.readonly: |-
+                    {
+                      "can_login": true,
+                      "role": "readonly"
+                    }
+        argumentDocs:
+            grant: (Block Set) Privileges to grant to a role on the table. (see below for nested schema)
+            id: (String) The table identifier as keyspace.table.
+            keyspace: (String) The keyspace containing the table.
+            privileges: (Set of String) Privileges to grant (e.g. ALTER, SELECT, MODIFY).
+            role: (String) Role to receive the privileges.
+            table: (String) The table to manage grants for.
+        importStatements:
+            - |-
+              # Import a table grants resource by specifying the keyspace and table name.
+              terraform import scylladb_table_grants.example keyspace_name.table_name

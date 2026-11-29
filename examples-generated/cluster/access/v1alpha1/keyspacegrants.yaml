@@ -1,0 +1,51 @@
+apiVersion: access.scylladb.crossplane.io/v1alpha1
+kind: KeyspaceGrants
+metadata:
+  annotations:
+    meta.upbound.io/example-id: access/v1alpha1/keyspacegrants
+  labels:
+    testing.upbound.io/example-name: cycling
+  name: cycling
+spec:
+  forProvider:
+    grant:
+    - privileges:
+      - ALTER
+      - MODIFY
+      - SELECT
+      roleSelector:
+        matchLabels:
+          testing.upbound.io/example-name: admin
+    - privileges:
+      - SELECT
+      roleSelector:
+        matchLabels:
+          testing.upbound.io/example-name: readonly
+
+---
+
+apiVersion: access.scylladb.crossplane.io/v1alpha1
+kind: Role
+metadata:
+  annotations:
+    meta.upbound.io/example-id: access/v1alpha1/keyspacegrants
+  labels:
+    testing.upbound.io/example-name: admin
+  name: admin
+spec:
+  forProvider:
+    canLogin: false
+
+---
+
+apiVersion: access.scylladb.crossplane.io/v1alpha1
+kind: Role
+metadata:
+  annotations:
+    meta.upbound.io/example-id: access/v1alpha1/keyspacegrants
+  labels:
+    testing.upbound.io/example-name: readonly
+  name: readonly
+spec:
+  forProvider:
+    canLogin: false

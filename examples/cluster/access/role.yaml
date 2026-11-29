@@ -1,0 +1,10 @@
+apiVersion: access.scylladb.crossplane.io/v1alpha1
+kind: Role
+metadata:
+  name: reader
+spec:
+  providerConfigRef:
+    name: database
+  forProvider:
+    canLogin: false
+    isSuperuser: false

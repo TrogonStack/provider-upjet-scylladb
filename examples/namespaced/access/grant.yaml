@@ -1,0 +1,15 @@
+apiVersion: access.scylladb.m.crossplane.io/v1alpha1
+kind: Grant
+metadata:
+  name: reader-select
+  namespace: apps
+spec:
+  providerConfigRef:
+    kind: ProviderConfig
+    name: database
+  forProvider:
+    roleNameRef:
+      name: reader
+    privilege: SELECT
+    resourceType: KEYSPACE
+    keyspace: analytics
