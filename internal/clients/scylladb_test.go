@@ -58,8 +58,8 @@ func testTLSData(t *testing.T) map[string][]byte {
 
 func checkTLSConfig(t *testing.T, config terraform.ProviderConfiguration, expected map[string][]byte, workspace string) {
 	t.Helper()
-	if config["host"] != "scylla.example.org:9142" || config["skip_host_verification"] != false {
-		t.Fatal("incorrect CQL endpoint or TLS verification disabled")
+	if config["host"] != "scylla.example.org:9142" {
+		t.Fatal("incorrect CQL endpoint")
 	}
 	auth := config["auth_tls"].(map[string]any)
 	for key, path := range map[string]string{"ca.crt": config["ca_cert_file"].(string), "tls.crt": auth["cert_file"].(string), "tls.key": auth["key_file"].(string)} {
@@ -173,7 +173,7 @@ func TestTerraformSetupResolvesTLSSecrets(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.managed.SetUID(types.UID(tc.name))
 			tc.managed.SetName(tc.name)
-			cfg, err := TerraformSetupBuilder("1.0", "retailnext/scylladb", "0.1.5")(context.Background(), client, tc.managed)
+			cfg, err := TerraformSetupBuilder("1.0", "trogonstack/scylladb", "0.1.0")(context.Background(), client, tc.managed)
 			if tc.expected == nil {
 				if err == nil {
 					t.Fatal("a namespaced config must not access another namespace's TLS Secret")

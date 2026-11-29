@@ -15,24 +15,24 @@ import (
 
 type GrantInitParameters struct {
 
-	// (String) The identifier of the resource (e.g., table name).
-	// The identifier of the resource (e.g., table name).
+	// (String) Table name when the scope is TABLE.
+	// Table name when the scope is TABLE.
 	Identifier *string `json:"identifier,omitempty" tf:"identifier,omitempty"`
 
-	// (String) The keyspace of the resource.
-	// The keyspace of the resource.
+	// (String) Keyspace containing the resource. Required for KEYSPACE and TABLE.
+	// Keyspace containing the resource. Required for KEYSPACE and TABLE.
 	Keyspace *string `json:"keyspace,omitempty" tf:"keyspace,omitempty"`
 
-	// (String) The privilege to grant.
-	// The privilege to grant.
+	// (String) Uppercase CQL privilege to grant.
+	// Uppercase CQL privilege to grant.
 	Privilege *string `json:"privilege,omitempty" tf:"privilege,omitempty"`
 
-	// (String) The type of resource (e.g., ALL KEYSPACES, KEYSPACE, TABLE).
-	// The type of resource (e.g., ALL KEYSPACES, KEYSPACE, TABLE).
+	// (String) CQL resource scope: ALL KEYSPACES, KEYSPACE, or TABLE.
+	// CQL resource scope: ALL KEYSPACES, KEYSPACE, or TABLE.
 	ResourceType *string `json:"resourceType,omitempty" tf:"resource_type,omitempty"`
 
-	// (String) The role to which the privilege is granted.
-	// The role to which the privilege is granted.
+	// (String) Role receiving the privilege.
+	// Role receiving the privilege.
 	// +crossplane:generate:reference:type=github.com/TrogonStack/provider-upjet-scylladb/apis/namespaced/access/v1alpha1.Role
 	RoleName *string `json:"roleName,omitempty" tf:"role_name,omitempty"`
 
@@ -47,58 +47,58 @@ type GrantInitParameters struct {
 
 type GrantObservation struct {
 
-	// (String) The ID of the grant.
+	// (String) Grant identity in role|privilege|resource_type|keyspace|identifier format. Unused trailing fields are empty.
 	ID *string `json:"id,omitempty" tf:"id,omitempty"`
 
-	// (String) The identifier of the resource (e.g., table name).
-	// The identifier of the resource (e.g., table name).
+	// (String) Table name when the scope is TABLE.
+	// Table name when the scope is TABLE.
 	Identifier *string `json:"identifier,omitempty" tf:"identifier,omitempty"`
 
-	// (String) The keyspace of the resource.
-	// The keyspace of the resource.
+	// (String) Keyspace containing the resource. Required for KEYSPACE and TABLE.
+	// Keyspace containing the resource. Required for KEYSPACE and TABLE.
 	Keyspace *string `json:"keyspace,omitempty" tf:"keyspace,omitempty"`
 
-	// (List of String) The recorded permission for the grant
-	// The recorded permission for the grant
+	// (List of String) Direct permissions held by the role on this exact resource.
+	// Direct permissions held by the role on this exact resource.
 	Permissions []*string `json:"permissions,omitempty" tf:"permissions,omitempty"`
 
-	// (String) The privilege to grant.
-	// The privilege to grant.
+	// (String) Uppercase CQL privilege to grant.
+	// Uppercase CQL privilege to grant.
 	Privilege *string `json:"privilege,omitempty" tf:"privilege,omitempty"`
 
-	// (String) The type of resource (e.g., ALL KEYSPACES, KEYSPACE, TABLE).
-	// The type of resource (e.g., ALL KEYSPACES, KEYSPACE, TABLE).
+	// (String) CQL resource scope: ALL KEYSPACES, KEYSPACE, or TABLE.
+	// CQL resource scope: ALL KEYSPACES, KEYSPACE, or TABLE.
 	ResourceType *string `json:"resourceType,omitempty" tf:"resource_type,omitempty"`
 
-	// (String) The role to which the privilege is granted.
-	// The role to which the privilege is granted.
+	// (String) Role receiving the privilege.
+	// Role receiving the privilege.
 	RoleName *string `json:"roleName,omitempty" tf:"role_name,omitempty"`
 }
 
 type GrantParameters struct {
 
-	// (String) The identifier of the resource (e.g., table name).
-	// The identifier of the resource (e.g., table name).
+	// (String) Table name when the scope is TABLE.
+	// Table name when the scope is TABLE.
 	// +kubebuilder:validation:Optional
 	Identifier *string `json:"identifier,omitempty" tf:"identifier,omitempty"`
 
-	// (String) The keyspace of the resource.
-	// The keyspace of the resource.
+	// (String) Keyspace containing the resource. Required for KEYSPACE and TABLE.
+	// Keyspace containing the resource. Required for KEYSPACE and TABLE.
 	// +kubebuilder:validation:Optional
 	Keyspace *string `json:"keyspace,omitempty" tf:"keyspace,omitempty"`
 
-	// (String) The privilege to grant.
-	// The privilege to grant.
+	// (String) Uppercase CQL privilege to grant.
+	// Uppercase CQL privilege to grant.
 	// +kubebuilder:validation:Optional
 	Privilege *string `json:"privilege,omitempty" tf:"privilege,omitempty"`
 
-	// (String) The type of resource (e.g., ALL KEYSPACES, KEYSPACE, TABLE).
-	// The type of resource (e.g., ALL KEYSPACES, KEYSPACE, TABLE).
+	// (String) CQL resource scope: ALL KEYSPACES, KEYSPACE, or TABLE.
+	// CQL resource scope: ALL KEYSPACES, KEYSPACE, or TABLE.
 	// +kubebuilder:validation:Optional
 	ResourceType *string `json:"resourceType,omitempty" tf:"resource_type,omitempty"`
 
-	// (String) The role to which the privilege is granted.
-	// The role to which the privilege is granted.
+	// (String) Role receiving the privilege.
+	// Role receiving the privilege.
 	// +crossplane:generate:reference:type=github.com/TrogonStack/provider-upjet-scylladb/apis/namespaced/access/v1alpha1.Role
 	// +kubebuilder:validation:Optional
 	RoleName *string `json:"roleName,omitempty" tf:"role_name,omitempty"`
@@ -139,7 +139,7 @@ type GrantStatus struct {
 // +kubebuilder:subresource:status
 // +kubebuilder:storageversion
 
-// Grant is the Schema for the Grants API. Manages a privilege grant on a ScyllaDB resource.
+// Grant is the Schema for the Grants API. Manages one direct privilege for a role on a database resource.
 // +kubebuilder:printcolumn:name="SYNCED",type="string",JSONPath=".status.conditions[?(@.type=='Synced')].status"
 // +kubebuilder:printcolumn:name="READY",type="string",JSONPath=".status.conditions[?(@.type=='Ready')].status"
 // +kubebuilder:printcolumn:name="EXTERNAL-NAME",type="string",JSONPath=".metadata.annotations.crossplane\\.io/external-name"

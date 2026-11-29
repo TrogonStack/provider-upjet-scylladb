@@ -34,8 +34,8 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: Grant is the Schema for the Grants API. Manages a privilege grant
-          on a ScyllaDB resource.
+        description: Grant is the Schema for the Grants API. Manages one direct privilege
+          for a role on a database resource.
         properties:
           apiVersion:
             description: |-
@@ -75,28 +75,28 @@ spec:
                 properties:
                   identifier:
                     description: |-
-                      (String) The identifier of the resource (e.g., table name).
-                      The identifier of the resource (e.g., table name).
+                      (String) Table name when the scope is TABLE.
+                      Table name when the scope is TABLE.
                     type: string
                   keyspace:
                     description: |-
-                      (String) The keyspace of the resource.
-                      The keyspace of the resource.
+                      (String) Keyspace containing the resource. Required for KEYSPACE and TABLE.
+                      Keyspace containing the resource. Required for KEYSPACE and TABLE.
                     type: string
                   privilege:
                     description: |-
-                      (String) The privilege to grant.
-                      The privilege to grant.
+                      (String) Uppercase CQL privilege to grant.
+                      Uppercase CQL privilege to grant.
                     type: string
                   resourceType:
                     description: |-
-                      (String) The type of resource (e.g., ALL KEYSPACES, KEYSPACE, TABLE).
-                      The type of resource (e.g., ALL KEYSPACES, KEYSPACE, TABLE).
+                      (String) CQL resource scope: ALL KEYSPACES, KEYSPACE, or TABLE.
+                      CQL resource scope: ALL KEYSPACES, KEYSPACE, or TABLE.
                     type: string
                   roleName:
                     description: |-
-                      (String) The role to which the privilege is granted.
-                      The role to which the privilege is granted.
+                      (String) Role receiving the privilege.
+                      Role receiving the privilege.
                     type: string
                   roleNameRef:
                     description: Reference to a Role in access to populate roleName.
@@ -188,28 +188,28 @@ spec:
                 properties:
                   identifier:
                     description: |-
-                      (String) The identifier of the resource (e.g., table name).
-                      The identifier of the resource (e.g., table name).
+                      (String) Table name when the scope is TABLE.
+                      Table name when the scope is TABLE.
                     type: string
                   keyspace:
                     description: |-
-                      (String) The keyspace of the resource.
-                      The keyspace of the resource.
+                      (String) Keyspace containing the resource. Required for KEYSPACE and TABLE.
+                      Keyspace containing the resource. Required for KEYSPACE and TABLE.
                     type: string
                   privilege:
                     description: |-
-                      (String) The privilege to grant.
-                      The privilege to grant.
+                      (String) Uppercase CQL privilege to grant.
+                      Uppercase CQL privilege to grant.
                     type: string
                   resourceType:
                     description: |-
-                      (String) The type of resource (e.g., ALL KEYSPACES, KEYSPACE, TABLE).
-                      The type of resource (e.g., ALL KEYSPACES, KEYSPACE, TABLE).
+                      (String) CQL resource scope: ALL KEYSPACES, KEYSPACE, or TABLE.
+                      CQL resource scope: ALL KEYSPACES, KEYSPACE, or TABLE.
                     type: string
                   roleName:
                     description: |-
-                      (String) The role to which the privilege is granted.
-                      The role to which the privilege is granted.
+                      (String) Role receiving the privilege.
+                      Role receiving the privilege.
                     type: string
                   roleNameRef:
                     description: Reference to a Role in access to populate roleName.
@@ -387,39 +387,40 @@ spec:
               atProvider:
                 properties:
                   id:
-                    description: (String) The ID of the grant.
+                    description: (String) Grant identity in role|privilege|resource_type|keyspace|identifier
+                      format. Unused trailing fields are empty.
                     type: string
                   identifier:
                     description: |-
-                      (String) The identifier of the resource (e.g., table name).
-                      The identifier of the resource (e.g., table name).
+                      (String) Table name when the scope is TABLE.
+                      Table name when the scope is TABLE.
                     type: string
                   keyspace:
                     description: |-
-                      (String) The keyspace of the resource.
-                      The keyspace of the resource.
+                      (String) Keyspace containing the resource. Required for KEYSPACE and TABLE.
+                      Keyspace containing the resource. Required for KEYSPACE and TABLE.
                     type: string
                   permissions:
                     description: |-
-                      (List of String) The recorded permission for the grant
-                      The recorded permission for the grant
+                      (List of String) Direct permissions held by the role on this exact resource.
+                      Direct permissions held by the role on this exact resource.
                     items:
                       type: string
                     type: array
                   privilege:
                     description: |-
-                      (String) The privilege to grant.
-                      The privilege to grant.
+                      (String) Uppercase CQL privilege to grant.
+                      Uppercase CQL privilege to grant.
                     type: string
                   resourceType:
                     description: |-
-                      (String) The type of resource (e.g., ALL KEYSPACES, KEYSPACE, TABLE).
-                      The type of resource (e.g., ALL KEYSPACES, KEYSPACE, TABLE).
+                      (String) CQL resource scope: ALL KEYSPACES, KEYSPACE, or TABLE.
+                      CQL resource scope: ALL KEYSPACES, KEYSPACE, or TABLE.
                     type: string
                   roleName:
                     description: |-
-                      (String) The role to which the privilege is granted.
-                      The role to which the privilege is granted.
+                      (String) Role receiving the privilege.
+                      Role receiving the privilege.
                     type: string
                 type: object
               conditions:

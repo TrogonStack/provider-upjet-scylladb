@@ -4,7 +4,6 @@ set -eu
 destination=$1
 platform=$2
 checkout=$3
-shift 3
 hack_dir=$(cd "$(dirname "$0")" && pwd)
 checksums=$hack_dir/terraform-SHA256SUMS
 work=$(mktemp -d)
@@ -21,22 +20,17 @@ else
     printf '%s  %s\n' "$checksum" "$archive" | shasum -a 256 -c -
 fi
 
-"$hack_dir/prepare-terraform-source.sh" "$work/src" "$checkout" "$@"
-cd src
-host_os=$(go env GOHOSTOS)
-host_arch=$(go env GOHOSTARCH)
-if [ "$platform" = "${host_os}_${host_arch}" ]; then
-    GOOS="$host_os" GOARCH="$host_arch" go test -mod=readonly ./internal/provider -run '^TestGrantReadFromSeededState$' -count=1
-    GOOS="$host_os" GOARCH="$host_arch" go test -mod=readonly ./scylladb -run '^TestSetTLS' -count=1
-fi
 plugin_dir="$destination/provider-mirror/registry.terraform.io/$TERRAFORM_PROVIDER_SOURCE/$TERRAFORM_PROVIDER_VERSION/$platform"
-mkdir -p "$destination/bin" "$destination/licenses/retailnext-scylladb" "$plugin_dir"
+mkdir -p "$destination/bin" "$destination/licenses/terraform-provider-scylladb" "$plugin_dir"
+cd "$checkout"
 CGO_ENABLED=0 GOOS="${platform%_*}" GOARCH="${platform#*_}" go build -mod=readonly -buildvcs=false -trimpath \
-    -ldflags "-s -w -X main.version=${TERRAFORM_PROVIDER_VERSION}+crossplane" -o provider .
-mv provider "$plugin_dir/terraform-provider-scylladb_v$TERRAFORM_PROVIDER_VERSION"
-cp LICENSE "$destination/licenses/retailnext-scylladb/"
-tar --exclude '*_test.go' -czf "$destination/licenses/retailnext-scylladb/source.tar.gz" \
-    LICENSE main.go go.mod go.sum internal/provider scylladb
+    -ldflags "-s -w -X main.version=${TERRAFORM_PROVIDER_VERSION}" \
+    -o "$plugin_dir/terraform-provider-scylladb_v$TERRAFORM_PROVIDER_VERSION" .
+cp LICENSE "$destination/licenses/terraform-provider-scylladb/"
+if [ -d licenses ]; then
+    cp -R licenses/. "$destination/licenses/terraform-provider-scylladb/"
+fi
+cp ../REVISION "$destination/licenses/terraform-provider-scylladb/"
 mkdir -p "$destination/licenses/terraform"
 cp "$hack_dir/terraform-LICENSE" "$destination/licenses/terraform/LICENSE"
 printf 'Terraform %s source: https://github.com/hashicorp/terraform/tree/v%s\n' \

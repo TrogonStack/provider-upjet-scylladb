@@ -4,6 +4,10 @@
   "postUpdateOptions": ["gomodTidy"],
   "packageRules": [
     {
+      "matchFileNames": ["upstream/terraform-provider-scylladb/**"],
+      "enabled": false
+    },
+    {
       "matchManagers": ["github-actions"],
       "pinDigests": true
     },

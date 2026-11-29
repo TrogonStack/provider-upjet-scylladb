@@ -15,13 +15,13 @@ import (
 
 type KeyspaceGrantsGrantInitParameters struct {
 
-	// (Set of String) Privileges to grant (e.g. ALTER, SELECT, MODIFY).
-	// Privileges to grant (e.g. ALTER, SELECT, MODIFY).
+	// (Set of String) Nonempty set of uppercase CQL privileges.
+	// Nonempty set of uppercase CQL privileges.
 	// +listType=set
 	Privileges []*string `json:"privileges,omitempty" tf:"privileges,omitempty"`
 
-	// (String) Role to receive the privileges.
-	// Role to receive the privileges.
+	// (String) Role that receives these privileges.
+	// Role that receives these privileges.
 	// +crossplane:generate:reference:type=github.com/TrogonStack/provider-upjet-scylladb/apis/cluster/access/v1alpha1.Role
 	Role *string `json:"role,omitempty" tf:"role,omitempty"`
 
@@ -36,26 +36,26 @@ type KeyspaceGrantsGrantInitParameters struct {
 
 type KeyspaceGrantsGrantObservation struct {
 
-	// (Set of String) Privileges to grant (e.g. ALTER, SELECT, MODIFY).
-	// Privileges to grant (e.g. ALTER, SELECT, MODIFY).
+	// (Set of String) Nonempty set of uppercase CQL privileges.
+	// Nonempty set of uppercase CQL privileges.
 	// +listType=set
 	Privileges []*string `json:"privileges,omitempty" tf:"privileges,omitempty"`
 
-	// (String) Role to receive the privileges.
-	// Role to receive the privileges.
+	// (String) Role that receives these privileges.
+	// Role that receives these privileges.
 	Role *string `json:"role,omitempty" tf:"role,omitempty"`
 }
 
 type KeyspaceGrantsGrantParameters struct {
 
-	// (Set of String) Privileges to grant (e.g. ALTER, SELECT, MODIFY).
-	// Privileges to grant (e.g. ALTER, SELECT, MODIFY).
+	// (Set of String) Nonempty set of uppercase CQL privileges.
+	// Nonempty set of uppercase CQL privileges.
 	// +kubebuilder:validation:Optional
 	// +listType=set
 	Privileges []*string `json:"privileges" tf:"privileges,omitempty"`
 
-	// (String) Role to receive the privileges.
-	// Role to receive the privileges.
+	// (String) Role that receives these privileges.
+	// Role that receives these privileges.
 	// +crossplane:generate:reference:type=github.com/TrogonStack/provider-upjet-scylladb/apis/cluster/access/v1alpha1.Role
 	// +kubebuilder:validation:Optional
 	Role *string `json:"role,omitempty" tf:"role,omitempty"`
@@ -71,25 +71,25 @@ type KeyspaceGrantsGrantParameters struct {
 
 type KeyspaceGrantsInitParameters struct {
 
-	// (Block Set) Privileges to grant to a role on the keyspace. (see below for nested schema)
-	// Privileges to grant to a role on the keyspace.
+	// (Block Set) Direct privileges for one role. Each role can appear once. (see below for nested schema)
+	// Direct privileges for one role. Each role can appear once.
 	Grant []KeyspaceGrantsGrantInitParameters `json:"grant,omitempty" tf:"grant,omitempty"`
 }
 
 type KeyspaceGrantsObservation struct {
 
-	// (Block Set) Privileges to grant to a role on the keyspace. (see below for nested schema)
-	// Privileges to grant to a role on the keyspace.
+	// (Block Set) Direct privileges for one role. Each role can appear once. (see below for nested schema)
+	// Direct privileges for one role. Each role can appear once.
 	Grant []KeyspaceGrantsGrantObservation `json:"grant,omitempty" tf:"grant,omitempty"`
 
-	// (String) The keyspace name.
+	// (String) Name of the keyspace, or keyspace.table for a table.
 	ID *string `json:"id,omitempty" tf:"id,omitempty"`
 }
 
 type KeyspaceGrantsParameters struct {
 
-	// (Block Set) Privileges to grant to a role on the keyspace. (see below for nested schema)
-	// Privileges to grant to a role on the keyspace.
+	// (Block Set) Direct privileges for one role. Each role can appear once. (see below for nested schema)
+	// Direct privileges for one role. Each role can appear once.
 	// +kubebuilder:validation:Optional
 	Grant []KeyspaceGrantsGrantParameters `json:"grant,omitempty" tf:"grant,omitempty"`
 }
@@ -121,7 +121,7 @@ type KeyspaceGrantsStatus struct {
 // +kubebuilder:subresource:status
 // +kubebuilder:storageversion
 
-// KeyspaceGrants is the Schema for the KeyspaceGrantss API. Authoritatively manages all grants on a keyspace. Any existing grants not specified in grant blocks are revoked on apply.
+// KeyspaceGrants is the Schema for the KeyspaceGrantss API. Manages all direct grants on this keyspace. Omit grant blocks to revoke all direct grants on this resource. Inherited permissions are outside its scope.
 // +kubebuilder:printcolumn:name="SYNCED",type="string",JSONPath=".status.conditions[?(@.type=='Synced')].status"
 // +kubebuilder:printcolumn:name="READY",type="string",JSONPath=".status.conditions[?(@.type=='Ready')].status"
 // +kubebuilder:printcolumn:name="EXTERNAL-NAME",type="string",JSONPath=".metadata.annotations.crossplane\\.io/external-name"

@@ -4,24 +4,17 @@ metadata:
   annotations:
     meta.upbound.io/example-id: access/v1alpha1/tablegrants
   labels:
-    testing.upbound.io/example-name: cycling_cyclist_name
-  name: cycling-cyclist-name
+    testing.upbound.io/example-name: products
+  name: products
 spec:
   forProvider:
     grant:
     - privileges:
-      - ALTER
-      - MODIFY
       - SELECT
       roleSelector:
         matchLabels:
-          testing.upbound.io/example-name: admin
-    - privileges:
-      - SELECT
-      roleSelector:
-        matchLabels:
-          testing.upbound.io/example-name: readonly
-    keyspace: cycling
+          testing.upbound.io/example-name: reader
+    keyspace: catalog
 
 ---
 
@@ -31,22 +24,9 @@ metadata:
   annotations:
     meta.upbound.io/example-id: access/v1alpha1/tablegrants
   labels:
-    testing.upbound.io/example-name: admin
-  name: admin
+    testing.upbound.io/example-name: reader
+  name: reader
 spec:
   forProvider:
     canLogin: false
-
----
-
-apiVersion: access.scylladb.crossplane.io/v1alpha1
-kind: Role
-metadata:
-  annotations:
-    meta.upbound.io/example-id: access/v1alpha1/tablegrants
-  labels:
-    testing.upbound.io/example-name: readonly
-  name: readonly
-spec:
-  forProvider:
-    canLogin: true
+    isSuperuser: false

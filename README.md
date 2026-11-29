@@ -1,6 +1,6 @@
 # Crossplane provider for ScyllaDB
 
-Manage CQL roles and permissions on an existing ScyllaDB or Apache Cassandra database through Crossplane. The provider uses Upjet and the RetailNext ScyllaDB Terraform provider. Database administrators retain ownership of keyspace and table creation and role passwords.
+Manage CQL roles and permissions on an existing ScyllaDB or Apache Cassandra database through Crossplane. The provider uses Upjet and the TrogonStack ScyllaDB Terraform provider. Database administrators retain ownership of keyspace and table creation and role passwords.
 
 ## Connect to a database
 
@@ -33,15 +33,19 @@ Namespaced resources use `access.scylladb.m.crossplane.io/v1alpha1`. Cluster-sco
 git submodule update --init --recursive
 make generate
 go test ./...
-make test-terraform-permissions
+make test-terraform-contract
 make build
 ```
 
-See the [Upjet project](https://github.com/crossplane/upjet) and the [upstream Terraform provider](https://github.com/retailnext/terraform-provider-scylladb) for the implementations behind the generated controllers.
+The runtime image embeds Terraform and the database plugin for Linux AMD64 and ARM64. The image installs the plugin from its local mirror, including on networks without access to the Terraform Registry.
 
-The permissions tests start disposable Apache Cassandra and ScyllaDB containers and require Docker.
+The plugin source and resource documentation come from the [TrogonStack Terraform provider](https://github.com/TrogonStack/terraform-provider-scylladb). To update the dependency, run the following commands with a local checkout and a reviewed commit from that repository. Review the source snapshot, generated APIs and CRDs together.
 
-The package embeds Terraform and the ScyllaDB plugin for Linux AMD64 and ARM64. It can initialize its plugin from the image without contacting the Terraform Registry. The build pins the upstream Terraform provider source and applies the [downstream patches](patches) for grant observation, permission lookup on both engines, quoted CQL identifiers, server certificate name verification, and the Cassandra certificate authentication exchange.
+```sh
+python3 hack/terraform-source.py sync ../terraform-provider-scylladb "$PROVIDER_COMMIT"
+make generate
+go test ./...
+```
 
 To install your own build, push the generated `.xpkg` for your node architecture to a registry that Crossplane and its runtime pods can pull from. Use that image reference in a `pkg.crossplane.io/v1` Provider.
 

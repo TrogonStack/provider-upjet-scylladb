@@ -4,10 +4,10 @@ metadata:
   annotations:
     meta.upbound.io/example-id: access/v1alpha1/role
   labels:
-    testing.upbound.io/example-name: admin
-  name: admin
+    testing.upbound.io/example-name: reader
+  name: reader
   namespace: crossplane-system
 spec:
   forProvider:
     canLogin: false
-    isSuperuser: true
+    isSuperuser: false

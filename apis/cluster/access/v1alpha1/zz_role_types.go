@@ -15,42 +15,42 @@ import (
 
 type RoleInitParameters struct {
 
-	// (Boolean) whether a user can login as a role
-	// whether a user can login as a role
+	// (Boolean) Whether the role can authenticate to the database.
+	// Whether the role can authenticate to the database.
 	CanLogin *bool `json:"canLogin,omitempty" tf:"can_login,omitempty"`
 
-	// (Boolean) whether the role is a superuser
-	// whether the role is a superuser
+	// (Boolean) Whether the role has superuser privileges.
+	// Whether the role has superuser privileges.
 	IsSuperuser *bool `json:"isSuperuser,omitempty" tf:"is_superuser,omitempty"`
 }
 
 type RoleObservation struct {
 
-	// (Boolean) whether a user can login as a role
-	// whether a user can login as a role
+	// (Boolean) Whether the role can authenticate to the database.
+	// Whether the role can authenticate to the database.
 	CanLogin *bool `json:"canLogin,omitempty" tf:"can_login,omitempty"`
 
-	// (String) The name of the role to look up.
+	// (String) Name of the database role.
 	ID *string `json:"id,omitempty" tf:"id,omitempty"`
 
-	// (Boolean) whether the role is a superuser
-	// whether the role is a superuser
+	// (Boolean) Whether the role has superuser privileges.
+	// Whether the role has superuser privileges.
 	IsSuperuser *bool `json:"isSuperuser,omitempty" tf:"is_superuser,omitempty"`
 
-	// (List of String) a list of members of the role
-	// a list of members of the role
+	// (List of String) Names of roles granted directly to this role.
+	// Names of roles granted directly to this role.
 	MemberOf []*string `json:"memberOf,omitempty" tf:"member_of,omitempty"`
 }
 
 type RoleParameters struct {
 
-	// (Boolean) whether a user can login as a role
-	// whether a user can login as a role
+	// (Boolean) Whether the role can authenticate to the database.
+	// Whether the role can authenticate to the database.
 	// +kubebuilder:validation:Optional
 	CanLogin *bool `json:"canLogin,omitempty" tf:"can_login,omitempty"`
 
-	// (Boolean) whether the role is a superuser
-	// whether the role is a superuser
+	// (Boolean) Whether the role has superuser privileges.
+	// Whether the role has superuser privileges.
 	// +kubebuilder:validation:Optional
 	IsSuperuser *bool `json:"isSuperuser,omitempty" tf:"is_superuser,omitempty"`
 }
@@ -82,7 +82,7 @@ type RoleStatus struct {
 // +kubebuilder:subresource:status
 // +kubebuilder:storageversion
 
-// Role is the Schema for the Roles API. Manages a ScyllaDB role.
+// Role is the Schema for the Roles API. Manages a database role and its login and superuser flags. Reports the direct memberships recorded by the database.
 // +kubebuilder:printcolumn:name="SYNCED",type="string",JSONPath=".status.conditions[?(@.type=='Synced')].status"
 // +kubebuilder:printcolumn:name="READY",type="string",JSONPath=".status.conditions[?(@.type=='Ready')].status"
 // +kubebuilder:printcolumn:name="EXTERNAL-NAME",type="string",JSONPath=".metadata.annotations.crossplane\\.io/external-name"
