@@ -24,6 +24,8 @@ jobs:
         run: make check-diff
       - name: Test provider
         run: go test ./...
+      - name: Test permissions on Apache Cassandra and ScyllaDB
+        run: make test-terraform-permissions
 
   package:
     strategy:

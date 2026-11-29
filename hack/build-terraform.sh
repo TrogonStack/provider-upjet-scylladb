@@ -5,7 +5,6 @@ destination=$1
 platform=$2
 checkout=$3
 shift 3
-[ "$#" -gt 0 ] || { echo "A downstream provider patch is required" >&2; exit 1; }
 hack_dir=$(cd "$(dirname "$0")" && pwd)
 checksums=$hack_dir/terraform-SHA256SUMS
 work=$(mktemp -d)
@@ -22,13 +21,8 @@ else
     printf '%s  %s\n' "$checksum" "$archive" | shasum -a 256 -c -
 fi
 
-mkdir src
-git -C "$checkout" archive "$TERRAFORM_PROVIDER_COMMIT" -o "$work/upstream.tar"
-tar -xf upstream.tar -C src
+"$hack_dir/prepare-terraform-source.sh" "$work/src" "$checkout" "$@"
 cd src
-for downstream_patch do
-    patch --batch -p1 < "$downstream_patch"
-done
 host_os=$(go env GOHOSTOS)
 host_arch=$(go env GOHOSTARCH)
 if [ "$platform" = "${host_os}_${host_arch}" ]; then
