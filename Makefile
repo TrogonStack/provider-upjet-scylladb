@@ -17,6 +17,7 @@ GOLANGCILINT_VERSION := 2.15.0
 -include build/makelib/golang.mk
 
 CROSSPLANE_CLI_VERSION := v2.5.0
+USE_HELM := true
 -include build/makelib/k8s_tools.mk
 
 REGISTRY_ORGS := ghcr.io/trogonstack
@@ -80,3 +81,12 @@ run: terraform-tools
 	PATH="$(TERRAFORM_HOME)/bin:$$PATH" TF_CLI_CONFIG_FILE="$(TERRAFORM_HOME)/terraformrc" go run ./cmd/provider
 
 .PHONY: test-terraform-contract test-runtime terraform-tools submodules verify-terraform-source config/schema.json run
+
+E2E_ENGINE ?= scylla
+
+test-e2e: build $(KIND) $(KUBECTL) $(HELM) $(CROSSPLANE_CLI)
+	KIND="$(KIND)" KUBECTL="$(KUBECTL)" HELM="$(HELM)" CROSSPLANE_CLI="$(CROSSPLANE_CLI)" \
+		E2E_PACKAGE="$(XPKG_OUTPUT_DIR)/$(PLATFORM)/$(PROJECT_NAME)-$(VERSION).xpkg" \
+		test/e2e/run.sh "$(E2E_ENGINE)"
+
+.PHONY: test-e2e
