@@ -51,9 +51,18 @@ spec:
           spec:
             description: A ProviderConfigSpec defines the desired state of a ProviderConfig.
             properties:
+              authMode:
+                default: Certificate
+                description: AuthMode selects certificate or password authentication
+                  over verified TLS.
+                enum:
+                - Certificate
+                - Password
+                type: string
               credentials:
-                description: Credentials select the CA bundle, client certificate
-                  and key for mutual TLS.
+                description: Credentials select the CA bundle and optional client
+                  certificate, plus password credentials when no separate Secret is
+                  selected.
                 properties:
                   secretRef:
                     description: SecretRef identifies the TLS Secret.
@@ -84,6 +93,23 @@ spec:
                   db.example.org:9142.
                 minLength: 1
                 type: string
+              passwordSecretRef:
+                description: |-
+                  PasswordSecretRef selects a separate Secret containing username and password.
+                  If omitted in Password mode, both keys come from Credentials.SecretRef.
+                properties:
+                  name:
+                    description: Name of the Secret.
+                    minLength: 1
+                    type: string
+                  namespace:
+                    description: |-
+                      Namespace is required for a cluster-scoped configuration. A namespaced
+                      configuration can only use a Secret from its own namespace.
+                    type: string
+                required:
+                - name
+                type: object
               systemAuthKeyspace:
                 description: SystemAuthKeyspace overrides the Terraform provider's
                   default auth keyspace.
@@ -92,6 +118,10 @@ spec:
             - credentials
             - host
             type: object
+            x-kubernetes-validations:
+            - message: passwordSecretRef requires Password authMode
+              rule: '!has(self.passwordSecretRef) || (has(self.authMode) && self.authMode
+                == ''Password'')'
           status:
             description: A ProviderConfigStatus reflects the observed state of a ProviderConfig.
             properties:

@@ -22,7 +22,7 @@ const (
 	errTrackUsage        = "cannot track ProviderConfig usage"
 )
 
-// TerraformSetupBuilder configures each managed resource with its own mTLS identity.
+// TerraformSetupBuilder configures each managed resource with its selected Secret identity.
 func TerraformSetupBuilder(version, providerSource, providerVersion string) terraform.SetupFn {
 	return func(ctx context.Context, client client.Client, mg resource.Managed) (terraform.Setup, error) {
 		ps := terraform.Setup{
@@ -38,18 +38,37 @@ func TerraformSetupBuilder(version, providerSource, providerVersion string) terr
 			return terraform.Setup{}, errors.Wrap(err, "cannot resolve provider config")
 		}
 
+		mode, err := authenticationMode(pcSpec)
+		if err != nil {
+			return ps, err
+		}
 		if pcSpec.Credentials.Source != xpv2.CredentialsSourceSecret {
 			return ps, errors.New("credentials.source must be Secret")
 		}
 		ref := pcSpec.Credentials.SecretRef
 		if ref.Name == "" || ref.Namespace == "" {
-			return ps, errors.New("TLS Secret name and namespace are required")
+			return ps, errors.New("credential Secret name and namespace are required")
 		}
 		var secret corev1.Secret
 		if err := client.Get(ctx, types.NamespacedName{Namespace: ref.Namespace, Name: ref.Name}, &secret); err != nil {
-			return ps, errors.Wrap(err, "cannot read TLS Secret")
+			return ps, errors.Wrap(err, "cannot read credential Secret")
 		}
-		ps.Configuration, err = configureTLS(os.TempDir(), mg.GetUID(), pcSpec, secret.Data)
+		var passwordSecret *corev1.Secret
+		if mode == namespacedv1beta1.AuthenticationModePassword && pcSpec.PasswordSecretRef != nil {
+			passwordRef := pcSpec.PasswordSecretRef
+			if passwordRef.Name == "" || passwordRef.Namespace == "" {
+				return ps, errors.New("passwordSecretRef name and namespace are required")
+			}
+			if passwordRef.Name == ref.Name && passwordRef.Namespace == ref.Namespace {
+				passwordSecret = &secret
+			} else {
+				passwordSecret = &corev1.Secret{}
+				if err := client.Get(ctx, types.NamespacedName{Namespace: passwordRef.Namespace, Name: passwordRef.Name}, passwordSecret); err != nil {
+					return ps, errors.Wrap(err, "cannot read password credential Secret")
+				}
+			}
+		}
+		ps.Configuration, err = configureCredentials(os.TempDir(), mg.GetUID(), pcSpec, &secret, passwordSecret)
 		return ps, err
 	}
 }
@@ -80,7 +99,13 @@ func resolveLegacy(ctx context.Context, client client.Client, mg resource.Legacy
 		return nil, errors.Wrap(err, errTrackUsage)
 	}
 
+	var passwordRef *namespacedv1beta1.TLSSecretReference
+	if pc.Spec.PasswordSecretRef != nil {
+		passwordRef = &namespacedv1beta1.TLSSecretReference{Name: pc.Spec.PasswordSecretRef.Name, Namespace: pc.Spec.PasswordSecretRef.Namespace}
+	}
 	return &namespacedv1beta1.ProviderConfigSpec{
+		AuthMode:           pc.Spec.AuthMode,
+		PasswordSecretRef:  passwordRef,
 		Host:               pc.Spec.Host,
 		SystemAuthKeyspace: pc.Spec.SystemAuthKeyspace,
 		Credentials: namespacedv1beta1.ProviderCredentials{
@@ -109,6 +134,14 @@ func resolveModern(ctx context.Context, crClient client.Client, mg resource.Mode
 			return nil, errors.New("a namespaced ProviderConfig must reference a TLS Secret in its own namespace")
 		}
 		pcSpec.Credentials.SecretRef.Namespace = pc.Namespace
+		if pcSpec.PasswordSecretRef != nil {
+			passwordRef := *pcSpec.PasswordSecretRef
+			if passwordRef.Namespace != "" && passwordRef.Namespace != pc.Namespace {
+				return nil, errors.New("a namespaced ProviderConfig must reference a password Secret in its own namespace")
+			}
+			passwordRef.Namespace = pc.Namespace
+			pcSpec.PasswordSecretRef = &passwordRef
+		}
 	case "ClusterProviderConfig":
 		var pc namespacedv1beta1.ClusterProviderConfig
 		if err := crClient.Get(ctx, types.NamespacedName{Name: configRef.Name}, &pc); err != nil {
