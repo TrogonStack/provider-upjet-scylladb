@@ -2,6 +2,33 @@
 
 Manage CQL roles and permissions on an existing ScyllaDB or Apache Cassandra database through Crossplane. The provider uses Upjet and the TrogonStack ScyllaDB Terraform provider. Database administrators retain ownership of keyspace and table creation and role passwords.
 
+## Install a released package
+
+The canonical GHCR path is `crossplane/<source-repository>/<package-metadata-name>`.
+Both the repository namespace and this provider's full package name are `provider-upjet-scylladb`:
+
+```text
+ghcr.io/trogonstack/crossplane/provider-upjet-scylladb/provider-upjet-scylladb:0.1.0
+xpkg.upbound.io/trogonstack/provider-upjet-scylladb:0.1.0
+```
+
+Pin `spec.package` to the selected registry digest and record the release separately:
+
+```yaml
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-upjet-scylladb
+  labels:
+    app.kubernetes.io/version: "0.1.0"
+spec:
+  package: xpkg.upbound.io/trogonstack/provider-upjet-scylladb@sha256:<verified-digest>
+```
+
+Replace the placeholder with the verified publication digest. These references describe the
+publishing contract; availability and verification are established by a successful release run.
+See [publishing packages](docs/how-to/publish.md) for the release and verification process.
+
 ## Connect to a database
 
 Use a TLS CQL endpoint whose server certificate matches `spec.host`. Every authentication mode verifies the server against the Secret's `ca.crt`; plaintext connections and skipped certificate verification are not supported.

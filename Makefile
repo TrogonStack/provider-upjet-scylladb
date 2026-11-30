@@ -3,7 +3,7 @@ PROJECT_REPO := github.com/TrogonStack/$(PROJECT_NAME)
 
 export TERRAFORM_VERSION := 1.5.7
 export TERRAFORM_PROVIDER_SOURCE := trogonstack/scylladb
-export TERRAFORM_PROVIDER_VERSION := 0.2.0-dev
+export TERRAFORM_PROVIDER_VERSION := 0.2.0
 TERRAFORM_PROVIDER_COMMIT := $(shell cat upstream/REVISION)
 PLATFORMS ?= linux_amd64 linux_arm64
 
@@ -20,12 +20,14 @@ CROSSPLANE_CLI_VERSION := v2.5.0
 USE_HELM := true
 -include build/makelib/k8s_tools.mk
 
-REGISTRY_ORGS := ghcr.io/trogonstack
+REGISTRY_ORGS :=
 IMAGES := $(PROJECT_NAME)
 -include build/makelib/imagelight.mk
 
-XPKG_REG_ORGS := ghcr.io/trogonstack
-XPKG_REG_ORGS_NO_PROMOTE := $(XPKG_REG_ORGS)
+# The generic publisher derives its registry basename from the build name; release.yaml
+# owns the canonical Crossplane and package-native distribution mappings.
+XPKG_REG_ORGS :=
+XPKG_REG_ORGS_NO_PROMOTE :=
 XPKGS := $(PROJECT_NAME)
 -include build/makelib/xpkg.mk
 
@@ -91,3 +93,22 @@ test-e2e: build $(KIND) $(KUBECTL) $(HELM) $(CROSSPLANE_CLI)
 		test/e2e/run.sh "$(E2E_ENGINE)" "$(E2E_AUTH_MODE)"
 
 .PHONY: test-e2e
+
+.PHONY: release-tools
+release-tools: $(CROSSPLANE_CLI)
+
+.PHONY: release-smoke
+release-smoke: $(KIND) $(KUBECTL) $(HELM)
+	KIND="$(KIND)" KUBECTL="$(KUBECTL)" HELM="$(HELM)" hack/release-smoke.sh "$(RELEASE_PACKAGE)" "$(RELEASE_VERSION)"
+
+.PHONY: test-package-push
+test-package-push: $(CROSSPLANE_CLI)
+	python3 -B hack/release.py test-package-push "$(XPKG_OUTPUT_DIR)/$(PLATFORM)/$(PROJECT_NAME)-$(VERSION).xpkg" --crossplane "$(CROSSPLANE_CLI)"
+
+export RELEASE_TAG
+
+publish.artifacts: dispatch.release
+
+.PHONY: dispatch.release
+dispatch.release:
+	python3 -B hack/release.py dispatch

@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing published release tag to retry; leave empty to run Release Please
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    if: github.ref == 'refs/heads/main' && inputs.tag == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+    outputs:
+      created: ${{ steps.release.outputs.releases_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          project_id: ${{ vars.RELEASER_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.RELEASER_WORKLOAD_IDENTITY_PROVIDER }}
+      - name: Read the Releaser key
+        id: key
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with:
+          secrets: private_key:${{ vars.RELEASER_PRIVATE_KEY_SECRET }}
+      - name: Mint the Releaser token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASER_APP_CLIENT_ID }}
+          private-key: ${{ steps.key.outputs.private_key }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - name: Create release pull request or release
+        id: release
+        uses: TrogonStack/github-actions/actions/release-please@fa5c7e1fb4020228d00ebf5f4b3b8e1da4dffb62 # release-please@v0.2.0
+        with:
+          token: ${{ steps.app.outputs.token }}
+
+  publish:
+    needs: release-please
+    if: >-
+      always() && github.ref == 'refs/heads/main' &&
+      ((needs.release-please.result == 'success' && needs.release-please.outputs.created == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag != ''))
+    uses: ./.github/workflows/publish.yaml
+    with:
+      tag: ${{ inputs.tag || needs.release-please.outputs.tag }}
+    permissions:
+      contents: write
+      actions: read
+      packages: write
+      id-token: write

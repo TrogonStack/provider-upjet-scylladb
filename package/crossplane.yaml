@@ -8,6 +8,6 @@ metadata:
     meta.crossplane.io/description: Manage ScyllaDB roles and permissions through Crossplane.
 spec:
   crossplane:
-    version: ">=v2.0.0"
+    version: ">=v2.5.0"
   capabilities:
     - SafeStart
