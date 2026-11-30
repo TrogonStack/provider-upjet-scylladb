@@ -1,0 +1,181 @@
+name: Publish packages
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.release.outputs.sha }}
+      tag: ${{ steps.release.outputs.tag }}
+      reuse: ${{ steps.release.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve the existing published release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: python3 hack/release.py resolve "$RELEASE_TAG"
+
+  build:
+    needs: resolve
+    if: needs.resolve.outputs.reuse != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    env:
+      RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+      RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
+      RELEASE_ARCH: ${{ matrix.arch }}
+      BUILD_REGISTRY: release-provider-upjet-scylladb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          path: source
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: source/go.mod
+      - name: Build and verify the exact release package
+        run: |
+          make -C source build PLATFORM="linux_$RELEASE_ARCH" VERSION="${RELEASE_TAG#v}" BUILD_REGISTRY="$BUILD_REGISTRY"
+          make -C source test-runtime PLATFORM="linux_$RELEASE_ARCH" VERSION="${RELEASE_TAG#v}" BUILD_REGISTRY="$BUILD_REGISTRY"
+          mkdir -p release
+          cp "source/_output/xpkg/linux_$RELEASE_ARCH/provider-upjet-scylladb-${RELEASE_TAG#v}.xpkg" \
+            "release/provider-upjet-scylladb-$RELEASE_TAG-linux_$RELEASE_ARCH.xpkg"
+      - name: Runtime SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
+        with:
+          image: docker:release-provider-upjet-scylladb/provider-upjet-scylladb-${{ matrix.arch }}
+          format: spdx-json
+          syft-version: v1.57.2
+          output-file: release/provider-upjet-scylladb-${{ needs.resolve.outputs.tag }}-linux_${{ matrix.arch }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+          dependency-snapshot: false
+      - name: Record the official published package identity
+        run: |
+          cli="$(make -s -C source k8s_tools.buildvars | sed -n 's/^CROSSPLANE_CLI=//p')"
+          python3 hack/release.py metadata release "$RELEASE_ARCH" "$RELEASE_TAG" "$RELEASE_SHA" \
+            --backend-revision "$(cat source/upstream/REVISION)" --crossplane "$cli"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-${{ github.run_attempt }}-${{ matrix.arch }}
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [resolve, build]
+    if: >-
+      always() && needs.resolve.result == 'success' &&
+      (needs.build.result == 'success' || needs.resolve.outputs.reuse == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      actions: read
+      packages: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+      RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
+      REUSE_ARTIFACTS: ${{ needs.resolve.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install the OCI inspection tool
+        run: go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+      - name: Install the official Crossplane CLI
+        run: make release-tools
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          install_args: cosign oras
+          minimum_release_age: 24h
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.resolve.outputs.reuse != 'true'
+        with:
+          pattern: release-${{ github.run_attempt }}-*
+          path: release/
+          merge-multiple: true
+      - name: Preserve release artifacts and checksums
+        run: |
+          args=()
+          if [[ "$REUSE_ARTIFACTS" == true ]]; then args+=(--reuse); fi
+          python3 hack/release.py collect release "$RELEASE_TAG" "$RELEASE_SHA" "${args[@]}"
+      - name: Preserve the signed checkpoint and release assets
+        run: python3 hack/release.py archive release "$RELEASE_TAG"
+      - name: Authenticate to GHCR
+        uses: docker/login-action@d0b8297dd55199249f38268efae35fcb03f75aab
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish and verify GHCR
+        run: |
+          cli="$(make -s k8s_tools.buildvars | sed -n 's/^CROSSPLANE_CLI=//p')"
+          python3 hack/release.py publish release ghcr.io/trogonstack "$RELEASE_TAG" --crossplane "$cli"
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          project_id: ${{ vars.UPBOUND_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.UPBOUND_WORKLOAD_IDENTITY_PROVIDER }}
+      - name: Read the publishing robot credentials
+        id: robot
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with:
+          secrets: |-
+            access_id:${{ vars.UPBOUND_ROBOT_ACCESS_ID_SECRET }}
+            token:${{ vars.UPBOUND_ROBOT_TOKEN_SECRET }}
+      - name: Authenticate to Upbound
+        uses: docker/login-action@d0b8297dd55199249f38268efae35fcb03f75aab
+        with:
+          registry: xpkg.upbound.io
+          username: ${{ steps.robot.outputs.access_id }}
+          password: ${{ steps.robot.outputs.token }}
+      - name: Publish and verify the public Upbound mirror
+        run: |
+          cli="$(make -s k8s_tools.buildvars | sed -n 's/^CROSSPLANE_CLI=//p')"
+          python3 hack/release.py publish release xpkg.upbound.io/trogonstack "$RELEASE_TAG" --crossplane "$cli"
+      - name: Install the exact public package in Crossplane
+        run: |
+          package="$(python3 -c 'import json; print(json.load(open("release/xpkg.upbound.io-publication.json"))["reference"])')"
+          version="$(python3 -c 'import json; print(json.load(open("release/xpkg.upbound.io-publication.json"))["version"])')"
+          make release-smoke RELEASE_PACKAGE="$package" RELEASE_VERSION="$version"
+      - name: Attach verification bundles and publication receipts
+        run: |
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            release/ghcr.io-publication.json release/xpkg.upbound.io-publication.json --clobber

@@ -26,6 +26,8 @@ jobs:
         run: make test-terraform-contract
       - name: Test provider
         run: go test ./...
+      - name: Verify release integrity and retry guards
+        run: python3 -B -m unittest discover -s test/release -p 'test_*.py'
       - name: Verify diagnostic credential redaction
         run: python3 -B -m unittest discover -s test/e2e -p 'test_*.py'
 
@@ -50,6 +52,14 @@ jobs:
         run: make build PLATFORM=${{ matrix.platform }}
       - name: Verify the embedded Terraform provider offline
         run: make test-runtime PLATFORM=${{ matrix.platform }}
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          install_args: oras
+          minimum_release_age: 24h
+      - name: Verify official package push identity and evidence copying
+        run: make test-package-push PLATFORM=${{ matrix.platform }}
 
   e2e:
     strategy:
