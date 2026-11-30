@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import tarfile
@@ -428,6 +429,39 @@ class ReleaseTests(unittest.TestCase):
         release.write_json(path, package)
         with self.assertRaisesRegex(ValueError, "different backend revisions"):
             release.collect(self.root, TAG, SHA, False)
+
+
+class ReleaseToolTests(unittest.TestCase):
+    def setUp(self):
+        workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace.cleanup)
+        self.root = Path(workspace.name)
+        shutil.copyfile(Path(__file__).parents[2] / "Makefile", self.root / "Makefile")
+        (self.root / "upstream").mkdir()
+        (self.root / "upstream/REVISION").write_text("a" * 40 + "\n")
+
+    def make(self, *variables):
+        return subprocess.run(["make", "-s", "release-tools", *variables],
+                              cwd=self.root, text=True, capture_output=True)
+
+    def test_missing_build_submodule_fails_before_publication(self):
+        result = self.make()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("make submodules", result.stderr)
+
+    def test_release_tools_requires_an_executable_cli(self):
+        cli = self.root / "crossplane"
+        cli.write_text("#!/bin/sh\nexit 0\n")
+        result = self.make(f"CROSSPLANE_CLI={cli}")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Crossplane CLI", result.stderr)
+
+    def test_release_tools_accepts_an_available_cli(self):
+        cli = self.root / "crossplane"
+        cli.write_text("#!/bin/sh\nexit 0\n")
+        cli.chmod(0o755)
+        result = self.make(f"CROSSPLANE_CLI={cli}")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":

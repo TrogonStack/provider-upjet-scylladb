@@ -96,6 +96,7 @@ test-e2e: build $(KIND) $(KUBECTL) $(HELM) $(CROSSPLANE_CLI)
 
 .PHONY: release-tools
 release-tools: $(CROSSPLANE_CLI)
+	@test -x "$(CROSSPLANE_CLI)" || { echo "Crossplane CLI is unavailable; run 'make submodules' and retry." >&2; exit 1; }
 
 .PHONY: release-smoke
 release-smoke: $(KIND) $(KUBECTL) $(HELM)

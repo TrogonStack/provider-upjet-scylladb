@@ -20,8 +20,8 @@ The layout follows the shared [OCI artifact registry policy](https://github.com/
 
 Manage the repository variables and GCP Workload Identity Federation grants as infrastructure as
 code. The federation admits this repository by its immutable ID, on `main`, from the reviewed workflow files.
-The private repository uses workflow identity restrictions because GitHub Free does not provide
-private repository environments.
+Repository variables provide non-secret publishing configuration. The federation separates
+Releaser and publisher access using their exact caller and reusable-workflow identities.
 
 Release Please reads the existing Releaser App key from Secret Manager and mints a repository-scoped
 App token. The publisher reads the Upbound robot access ID and token from Secret Manager. CI does
@@ -110,8 +110,8 @@ sha256sum --check SHA256SUMS
 
 The public Upbound mirror carries the canonical index signatures, provenance and per-platform SBOM
 attestations copied from GHCR, attached to the same subject digests. Use the immutable digest from the publication receipt for registry
-verification and installation. Private GitHub release assets remain restricted to repository readers;
-public verification relies on the registry artifacts and the anonymous checks above.
+verification and installation. The GitHub release also carries the signed checksum inventory and
+its verification bundle for downloadable assets. The anonymous checks above verify public registry access.
 
 
 ## Registry policy checks
