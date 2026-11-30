@@ -26,10 +26,43 @@ INDEX_MEDIA_TYPE = "application/vnd.oci.image.index.v1+json"
 IDENTITY = r"^https://github\.com/TrogonStack/provider-upjet-scylladb/\.github/workflows/(release|publish)\.yaml@refs/heads/main$"
 
 
+def failure_summary(stderr):
+    codes = ("BLOB_UNKNOWN", "BLOB_UPLOAD_INVALID", "BLOB_UPLOAD_UNKNOWN", "DENIED", "DIGEST_INVALID",
+             "MANIFEST_BLOB_UNKNOWN", "MANIFEST_INVALID", "MANIFEST_UNKNOWN", "NAME_INVALID", "NAME_UNKNOWN",
+             "SIZE_INVALID", "TAG_INVALID", "TOOMANYREQUESTS", "UNAUTHORIZED", "UNSUPPORTED")
+    found = [code for code in codes if re.search(r"\b" + code + r"\b", stderr, re.I)]
+    details = ["registry=" + ",".join(found)] if found else []
+    statuses = re.findall(r"\b(?:HTTP(?:/\d(?:\.\d)?)?|(?:response\s+)?status(?:\s+code)?)\s*[:=]?\s*([45]\d{2})\b", stderr, re.I)
+    statuses += re.findall(r"\bunexpected status from (?:GET|HEAD|POST|PUT|PATCH|DELETE)\b[^\r\n]{0,4096}?:\s*([45]\d{2})(?=\s|$)", stderr, re.I)
+    known = {"400", "401", "403", "404", "405", "408", "409", "412", "413", "415", "422", "429", "500", "502", "503", "504"}
+    statuses = sorted(set(statuses) & known)
+    if statuses:
+        details.append("HTTP=" + ",".join(statuses))
+    methods = re.findall(r"\b(GET|HEAD|POST|PUT|PATCH|DELETE)\s+(?:request\b|[^\w\s]?https?://)", stderr, re.I)
+    if methods:
+        details.append("method=" + ",".join(sorted({method.upper() for method in methods})))
+    details.extend("resource=" + resource for resource in ("manifests", "blobs", "referrers")
+                   if "/" + resource + "/" in stderr.lower())
+    categories = {
+        "unsupported-media-type": r"(?:unsupported|unknown|invalid|not supported).{0,64}(?:media|artifact)[ -]?type|(?:media|artifact)[ -]?type.{0,64}(?:unsupported|not supported|invalid)",
+        "TLS": r"\bx509\b|\btls\b|certificate verify failed",
+        "transport": r"\bdial (?:tcp|udp)\b|\b(?:timeout|timed out|connection refused|connection reset|network is unreachable|no such host|unexpected EOF|context deadline exceeded)\b",
+        "authentication": r"\b(?:invalid_token|invalid_scope|insufficient_scope|authentication required|authorization failed)\b",
+    }
+    details.extend("category=" + category for category, pattern in categories.items() if re.search(pattern, stderr, re.I))
+    return "; ".join(details) or "reason=unclassified"
+
+
 def run(*args, env=None, cwd=None):
     result = subprocess.run(args, env=env, cwd=cwd, text=True, capture_output=True)
     if result.returncode:
-        raise RuntimeError(f"Release operation failed: {' '.join(args[:3])} (exit {result.returncode})")
+        tool = Path(str(args[0])).name
+        safe_tool = tool if tool in {"oras", "crane", "cosign", "gh", "git", "docker", "crossplane"} else "command"
+        verbs = {"api", "release", "workflow", "run", "copy", "discover", "manifest", "push", "tag", "attach",
+                 "digest", "sign", "attest", "verify", "verify-attestation", "sign-blob", "verify-blob",
+                 "rev-parse", "merge-base", "port", "rm", "xpkg"}
+        operation = safe_tool + (" " + args[1] if safe_tool != "command" and len(args) > 1 and args[1] in verbs else "")
+        raise RuntimeError(f"Release operation failed: {operation} (exit {result.returncode}; {failure_summary(result.stderr)})")
     return result.stdout.strip()
 
 

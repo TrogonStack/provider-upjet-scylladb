@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import tarfile
 import unittest
@@ -429,6 +430,74 @@ class ReleaseTests(unittest.TestCase):
         release.write_json(path, package)
         with self.assertRaisesRegex(ValueError, "different backend revisions"):
             release.collect(self.root, TAG, SHA, False)
+
+
+class ReleaseDiagnosticTests(unittest.TestCase):
+    def setUp(self):
+        self.workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(self.workspace.cleanup)
+        self.root = Path(self.workspace.name)
+        self.script = Path(__file__).parents[2] / "hack/release.py"
+        for tool in ("gh", "oras"):
+            stub = self.root / tool
+            stub.write_text(f"#!{sys.executable}\nimport os, sys\nsys.stderr.write(os.environ['RELEASE_STUB_STDERR'])\nsys.exit(1)\n")
+            stub.chmod(0o755)
+        self.sentinel = "private-diagnostic-sentinel"
+        self.environment = {**os.environ, "PATH": str(self.root) + os.pathsep + os.environ.get("PATH", ""),
+                            "RELEASE_TAG": TAG}
+
+    def dispatch(self, stderr):
+        return subprocess.run([sys.executable, "-B", str(self.script), "dispatch"],
+                              env={**self.environment, "RELEASE_STUB_STDERR": stderr},
+                              capture_output=True, text=True)
+
+    def test_cli_preserves_allowlisted_registry_errors_without_raw_stderr(self):
+        for code in ("DENIED", "UNAUTHORIZED", "UNSUPPORTED", "MANIFEST_INVALID", "BLOB_UNKNOWN", "MANIFEST_UNKNOWN", "NAME_UNKNOWN", "denied", "unauthorized", "unsupported"):
+            with self.subTest(code=code):
+                result = self.dispatch(f"{code}: credential={self.sentinel}\n")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertTrue("registry=" + code.upper() in result.stderr, "Safe registry code missing")
+                self.assertTrue(self.sentinel not in result.stdout + result.stderr, "Raw diagnostic data leaked")
+
+    def test_cli_preserves_safe_status_and_error_categories(self):
+        cases = [("unexpected status from POST request to https://registry.example/v2/example/blobs/uploads/: 403 Forbidden " + self.sentinel, "HTTP=403"),
+                 ("response status code 415: " + self.sentinel, "HTTP=415"),
+                 ("HTTP/1.1 403 Forbidden " + self.sentinel, "HTTP=403"),
+                 ("unsupported artifact media type " + self.sentinel, "category=unsupported-media-type"),
+                 ("x509: certificate signed by unknown authority " + self.sentinel, "category=TLS"),
+                 ("dial tcp: connection refused " + self.sentinel, "category=transport")]
+        for stderr, expected in cases:
+            with self.subTest(category=expected):
+                result = self.dispatch(stderr)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertTrue(expected in result.stderr, "Safe error category missing")
+                self.assertTrue(self.sentinel not in result.stdout + result.stderr, "Raw diagnostic data leaked")
+
+    def test_cli_reports_safe_request_method_and_resource_class(self):
+        result = self.dispatch("unexpected status from POST request to https://registry.example/v2/" +
+                               self.sentinel + "/blobs/uploads/: 403 Forbidden")
+        self.assertNotEqual(result.returncode, 0)
+        for expected in ("HTTP=403", "method=POST", "resource=blobs"):
+            self.assertTrue(expected in result.stderr, "Safe request classification missing")
+        self.assertTrue(self.sentinel not in result.stdout + result.stderr, "Request URL leaked")
+
+    def test_cli_unknown_stderr_remains_private(self):
+        result = self.dispatch(self.sentinel)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue("reason=unclassified" in result.stderr, "Unknown-error fallback missing")
+        self.assertTrue(self.sentinel not in result.stdout + result.stderr, "Raw diagnostic data leaked")
+
+    def test_subprocess_failure_never_echoes_arbitrary_arguments(self):
+        driver = ("import importlib.util, os; "
+                  "s=importlib.util.spec_from_file_location('release', os.environ['RELEASE_SCRIPT']); "
+                  "m=importlib.util.module_from_spec(s); s.loader.exec_module(m); "
+                  "m.run('oras', 'copy', os.environ['RELEASE_STUB_ARGUMENT'])")
+        result = subprocess.run([sys.executable, "-B", "-c", driver], capture_output=True, text=True,
+                                env={**self.environment, "RELEASE_SCRIPT": str(self.script),
+                                     "RELEASE_STUB_ARGUMENT": self.sentinel, "RELEASE_STUB_STDERR": "DENIED"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue("oras copy" in result.stderr, "Safe operation name missing")
+        self.assertTrue(self.sentinel not in result.stdout + result.stderr, "Command argument leaked")
 
 
 class ReleaseToolTests(unittest.TestCase):
