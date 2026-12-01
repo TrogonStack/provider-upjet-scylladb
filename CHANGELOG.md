@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/TrogonStack/provider-upjet-scylladb/compare/v0.1.0...v0.1.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **release:** classify failed operations without exposing diagnostics ([#18](https://github.com/TrogonStack/provider-upjet-scylladb/issues/18)) ([449eeb4](https://github.com/TrogonStack/provider-upjet-scylladb/commit/449eeb47af8c5011ce514038a5829eb203dbdc5a))
+
 ## 0.1.0 (2026-11-30)
 
 
