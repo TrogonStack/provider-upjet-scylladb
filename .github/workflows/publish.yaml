@@ -6,6 +6,15 @@ on:
       tag:
         required: true
         type: string
+    secrets:
+      UPBOUND_PROJECT_ID:
+        required: true
+      UPBOUND_WORKLOAD_IDENTITY_PROVIDER:
+        required: true
+      UPBOUND_ROBOT_ACCESS_ID_SECRET:
+        required: true
+      UPBOUND_ROBOT_TOKEN_SECRET:
+        required: true
 
 permissions:
   contents: read
@@ -156,15 +165,15 @@ jobs:
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
-          project_id: ${{ vars.UPBOUND_PROJECT_ID }}
-          workload_identity_provider: ${{ vars.UPBOUND_WORKLOAD_IDENTITY_PROVIDER }}
+          project_id: ${{ secrets.UPBOUND_PROJECT_ID }}
+          workload_identity_provider: ${{ secrets.UPBOUND_WORKLOAD_IDENTITY_PROVIDER }}
       - name: Read the publishing robot credentials
         id: robot
         uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
         with:
           secrets: |-
-            access_id:${{ vars.UPBOUND_ROBOT_ACCESS_ID_SECRET }}
-            token:${{ vars.UPBOUND_ROBOT_TOKEN_SECRET }}
+            access_id:${{ secrets.UPBOUND_ROBOT_ACCESS_ID_SECRET }}
+            token:${{ secrets.UPBOUND_ROBOT_TOKEN_SECRET }}
       - name: Authenticate to Upbound
         uses: docker/login-action@d0b8297dd55199249f38268efae35fcb03f75aab
         with:
