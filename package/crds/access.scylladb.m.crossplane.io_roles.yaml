@@ -34,9 +34,9 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: Role is the Schema for the Roles API. Manages a database role
-          and its login and superuser flags. Reports the direct memberships recorded
-          by the database.
+        description: Role is the Schema for the Roles API. Manages a database role,
+          its login and superuser flags, and an optional password. Reports the direct
+          memberships recorded by the database.
         properties:
           apiVersion:
             description: |-
@@ -70,6 +70,20 @@ spec:
                       (Boolean) Whether the role has superuser privileges.
                       Whether the role has superuser privileges.
                     type: boolean
+                  passwordSecretRef:
+                    description: |-
+                      of-band password changes are not detected.
+                      Password to set when creating the role or when this configured value changes. Omit to leave the database password unmanaged.
+                    properties:
+                      key:
+                        type: string
+                      name:
+                        description: Name of the secret.
+                        type: string
+                    required:
+                    - key
+                    - name
+                    type: object
                 type: object
               initProvider:
                 description: |-
@@ -94,6 +108,20 @@ spec:
                       (Boolean) Whether the role has superuser privileges.
                       Whether the role has superuser privileges.
                     type: boolean
+                  passwordSecretRef:
+                    description: |-
+                      of-band password changes are not detected.
+                      Password to set when creating the role or when this configured value changes. Omit to leave the database password unmanaged.
+                    properties:
+                      key:
+                        type: string
+                      name:
+                        description: Name of the secret.
+                        type: string
+                    required:
+                    - key
+                    - name
+                    type: object
                 type: object
               managementPolicies:
                 default:

@@ -2,6 +2,7 @@ package config
 
 import (
 	"context"
+	ujconfig "github.com/crossplane/upjet/v2/pkg/config"
 	"testing"
 )
 
@@ -12,6 +13,7 @@ func TestResourceIdentifiers(t *testing.T) {
 		params                   map[string]any
 	}{
 		{"scylladb_role", "reporter", "reporter", nil},
+		{"scylladb_keyspace", "reports", "reports", nil},
 		{"scylladb_keyspace_grants", "reports", "reports", nil},
 		{"scylladb_table_grants", "daily", "reports.daily", map[string]any{"keyspace": "reports"}},
 		{"scylladb_grant", "reporter|SELECT|TABLE|reports|daily", "reporter|SELECT|TABLE|reports|daily", nil},
@@ -22,6 +24,20 @@ func TestResourceIdentifiers(t *testing.T) {
 				t.Fatalf("GetID = %q, %v; want %q", got, err, tc.want)
 			}
 		})
+	}
+}
+
+func TestKeyspaceReferences(t *testing.T) {
+	for _, provider := range []*ujconfig.Provider{GetProvider(), GetProviderNamespaced()} {
+		keyspace := provider.Resources["scylladb_keyspace"]
+		if keyspace == nil || keyspace.Kind != "Keyspace" || keyspace.ShortGroup != "schema" {
+			t.Fatal("keyspace resource identity or API group is incorrect")
+		}
+		for _, name := range []string{"scylladb_grant", "scylladb_table_grants"} {
+			if provider.Resources[name].References["keyspace"].TerraformName != "scylladb_keyspace" {
+				t.Fatalf("%s does not support a typed Keyspace reference", name)
+			}
+		}
 	}
 }
 

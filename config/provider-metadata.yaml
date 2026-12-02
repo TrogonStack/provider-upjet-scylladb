@@ -33,6 +33,38 @@ resources:
             role_name: (String) Role receiving the privilege.
         importStatements:
             - terraform import scylladb_grant.read_catalog 'app_reader|SELECT|KEYSPACE|catalog|'
+    scylladb_keyspace:
+        subCategory: ""
+        description: Manages a keyspace and its replication settings. Changing replication factors does not run database repair; complete the required repair procedure separately. Deletion is protected by default.
+        name: scylladb_keyspace
+        title: scylladb_keyspace Resource - scylladb
+        examples:
+            - name: catalog
+              manifest: |-
+                {
+                  "deletion_protection": true,
+                  "durable_writes": true,
+                  "name": "catalog",
+                  "replication": {
+                    "class": "NetworkTopologyStrategy",
+                    "datacenters": {
+                      "region-a": 3
+                    }
+                  }
+                }
+        argumentDocs:
+            class: (String) NetworkTopologyStrategy or SimpleStrategy. Prefer NetworkTopologyStrategy for production deployments.
+            datacenters: (Map of Number) Datacenter name to replication factor. Required only for NetworkTopologyStrategy.
+            deletion_protection: (Boolean) Refuses keyspace deletion unless explicitly set to false and applied before destroy. Defaults to true, including after import.
+            durable_writes: (Boolean) Whether writes use the commit log. Defaults to true.
+            enabled: (Boolean) Whether the new keyspace uses tablets. Enabled tablets require NetworkTopologyStrategy.
+            id: (String) Name of the keyspace.
+            name: (String) Keyspace name, containing 1 to 48 ASCII letters, digits or underscores. System keyspaces cannot be managed.
+            replication: (Attributes) Replication strategy and its factors. NetworkTopologyStrategy uses datacenters; SimpleStrategy uses replication_factor. Factors are positive 32-bit integers. (see below for nested schema)
+            replication_factor: (Number) Replication factor. Required only for SimpleStrategy.
+            tablets: (Attributes) ScyllaDB tablet configuration. Omit on Cassandra or a database without tablet metadata. When omitted on ScyllaDB, the server's current setting is observed. Enablement cannot be changed on an existing keyspace. Tablet replication factors can change by one in one datacenter per update. (see below for nested schema)
+        importStatements:
+            - terraform import scylladb_keyspace.catalog 'catalog'
     scylladb_keyspace_grants:
         subCategory: ""
         description: Manages all direct grants on this keyspace. Omit grant blocks to revoke all direct grants on this resource. Inherited permissions are outside its scope.
@@ -71,7 +103,7 @@ resources:
             - terraform import scylladb_keyspace_grants.catalog 'catalog'
     scylladb_role:
         subCategory: ""
-        description: Manages a database role and its login and superuser flags. Reports the direct memberships recorded by the database.
+        description: Manages a database role, its login and superuser flags, and an optional password. Reports the direct memberships recorded by the database.
         name: scylladb_role
         title: scylladb_role Resource - scylladb
         examples:
@@ -87,6 +119,7 @@ resources:
             id: (String) Name of the database role.
             is_superuser: (Boolean) Whether the role has superuser privileges.
             member_of: (List of String) Names of roles granted directly to this role.
+            password: (String, Sensitive) Password to set when creating the role or when this configured value changes. Omit to leave the database password unmanaged. The value is retained in Terraform state and cannot be read back from the database; out-of-band password changes are not detected.
             role: (String) Name of the role to manage.
         importStatements:
             - terraform import scylladb_role.reader 'app_reader'

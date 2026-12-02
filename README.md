@@ -1,6 +1,6 @@
 # Crossplane provider for ScyllaDB
 
-Manage CQL roles and permissions on an existing ScyllaDB or Apache Cassandra database through Crossplane. The provider uses Upjet and the TrogonStack ScyllaDB Terraform provider. Database administrators retain ownership of keyspace and table creation and role passwords.
+Manage keyspaces, CQL roles, passwords and permissions on an existing ScyllaDB or Apache Cassandra cluster through Crossplane. The provider uses Upjet and the TrogonStack ScyllaDB Terraform provider. The database operator runs the cluster; application migrations retain ownership of table definitions and data.
 
 ## Install a released package
 
@@ -52,20 +52,21 @@ Use `spec.passwordSecretRef` when a separate Secret supplies `username` and `pas
 
 ScyllaDB uses `system` as the default authorization keyspace. Set `spec.systemAuthKeyspace: system_auth` for Apache Cassandra. Cassandra certificate authentication additionally requires a native certificate-to-role mapping.
 
-The controller reads Secrets on reconciliation. Each managed resource uses private credential files, and Terraform receives only file paths. New Secret versions create immutable bundles so an in-flight operation can finish with its original credentials. Credential rotation takes effect on a subsequent reconciliation; it does not update passwords of managed database roles.
+The controller reads Secrets on reconciliation. ProviderConfig login credentials reach Terraform through private file paths. New Secret versions create immutable bundles so an in-flight operation can finish with its original credentials. Managed Role passwords use a separate desired Secret and confirmed connection Secret; changing the desired Secret rotates the database password. See [provisioning database resources](docs/how-to/provision-database.md) for adoption, deletion protection and explicit administrator credential handover.
 
 ## Resource ownership
 
 | Kind | Database effect |
 | --- | --- |
-| `Role` | Manages the role's login and superuser flags. The external name is the CQL role name. |
+| `Role` | Manages login and superuser flags and an optional password. The external name is the CQL role name. |
+| `Keyspace` | Creates and updates replication, durable writes and supported tablet configuration. Deletion protection defaults to true. |
 | `Grant` | Manages an individual privilege for a role on the specified resource. |
 | `KeyspaceGrants` | Reconciles all direct grants on an existing keyspace. The external name identifies the keyspace. |
 | `TableGrants` | Reconciles all direct grants on an existing table. The external name identifies the table within `spec.forProvider.keyspace`. |
 
 Choose one owner for each permission. Applying an authoritative grants resource revokes permissions omitted from its spec. Deleting it revokes the direct grants on its target. Overlapping an individual Grant with an authoritative resource can cause the controllers to undo each other's work.
 
-Namespaced resources use `access.scylladb.m.crossplane.io/v1alpha1`. Cluster-scoped resources use `access.scylladb.crossplane.io/v1alpha1`. Use `crossplane.io/external-name` when the database object name differs from the Kubernetes object name.
+Namespaced access resources use `access.scylladb.m.crossplane.io/v1alpha1`; Keyspace uses `schema.scylladb.m.crossplane.io/v1alpha1`. Cluster-scoped resources use the corresponding groups without `.m`. Use `crossplane.io/external-name` when the database object name differs from the Kubernetes object name.
 
 ## Development
 
@@ -84,7 +85,7 @@ make test-e2e E2E_ENGINE=scylla E2E_AUTH_MODE=certificate
 make test-e2e E2E_ENGINE=cassandra E2E_AUTH_MODE=password-mtls
 ```
 
-Each run installs the built Crossplane package, checks resource lifecycle and drift repair in namespaced and cluster scopes through direct CQL queries, and removes its cluster and fixtures. The database fixture source comes from the same pinned Terraform provider revision as the embedded plugin. CI runs both engines with certificate login, password login over TLS, and password login with mutual TLS. Password cases additionally verify failed-login recovery, separate Secret rotation and CA rejection without exposing credentials in diagnostic artifacts.
+Each run installs the built Crossplane package, checks resource lifecycle and drift repair in namespaced and cluster scopes through direct CQL queries, and removes its cluster and fixtures. Keyspace cases exercise deletion protection and management policies without Delete. The database fixture source comes from the same pinned Terraform provider revision as the embedded plugin. CI runs both engines with certificate login, password login over TLS, and password login with mutual TLS. Password cases additionally verify managed-role adoption, Secret-only rotation, controller restart, administrator handover recovery and CA rejection without exposing credentials in diagnostic artifacts.
 
 The runtime image embeds Terraform and the database plugin for Linux AMD64 and ARM64. The image installs the plugin from its local mirror, including on networks without access to the Terraform Registry.
 

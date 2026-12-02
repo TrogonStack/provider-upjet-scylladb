@@ -32,13 +32,13 @@ k=("$KUBECTL" --kubeconfig "$work/kubeconfig")
 collect_diagnostics() {
     local secret_dirs=()
     local directory
-    for directory in "$fixture/auth" "$fixture/tls" "$work/auth-check"; do
+    for directory in "$fixture/auth" "$fixture/tls" "$work/auth-check" "$work/managed-passwords"; do
         if [[ -d $directory ]]; then secret_dirs+=("$directory"); fi
     done
     if ! {
         "${k[@]}" get providers.pkg.crossplane.io,providerrevisions.pkg.crossplane.io -o wide || true
-        "${k[@]}" get roles.access.scylladb.m.crossplane.io,grants.access.scylladb.m.crossplane.io,keyspacegrants.access.scylladb.m.crossplane.io,tablegrants.access.scylladb.m.crossplane.io --all-namespaces -o json || true
-        "${k[@]}" get roles.access.scylladb.crossplane.io,grants.access.scylladb.crossplane.io,keyspacegrants.access.scylladb.crossplane.io,tablegrants.access.scylladb.crossplane.io -o json || true
+        "${k[@]}" get roles.access.scylladb.m.crossplane.io,grants.access.scylladb.m.crossplane.io,keyspacegrants.access.scylladb.m.crossplane.io,tablegrants.access.scylladb.m.crossplane.io,keyspaces.schema.scylladb.m.crossplane.io --all-namespaces -o json || true
+        "${k[@]}" get roles.access.scylladb.crossplane.io,grants.access.scylladb.crossplane.io,keyspacegrants.access.scylladb.crossplane.io,tablegrants.access.scylladb.crossplane.io,keyspaces.schema.scylladb.crossplane.io -o json || true
         "${k[@]}" -n crossplane-system get deployments,pods -o wide || true
         "${k[@]}" get events --all-namespaces --field-selector type=Warning || true
         while IFS= read -r pod; do
@@ -266,11 +266,24 @@ for scope in namespaced cluster; do
     TEST_KUBECONFIG="$work/kubeconfig" TEST_NAMESPACE=cql-tests PROVIDER_CONFIG=database \
         KEYSPACE=e2e_access CQL_CONTAINER="$container" CQL_ENGINE="$engine" CQL_AUTH_MODE="$auth_mode" KUBECTL="$KUBECTL" \
         test/e2e/lifecycle.sh "$scope"
+    TEST_KUBECONFIG="$work/kubeconfig" TEST_NAMESPACE=cql-tests PROVIDER_CONFIG=database \
+        CQL_CONTAINER="$container" CQL_ENGINE="$engine" CQL_AUTH_MODE="$auth_mode" KUBECTL="$KUBECTL" \
+        test/e2e/keyspace.sh "$scope"
 done
 if [[ $auth_mode != certificate ]]; then
     TEST_KUBECONFIG="$work/kubeconfig" TEST_NAMESPACE=cql-tests CQL_CONTAINER="$container" \
         CQL_ENGINE="$engine" CQL_AUTH_MODE="$auth_mode" KUBECTL="$KUBECTL" \
         FIXTURE_DIR="$fixture" FIXTURE_SCRIPT="$fixtures/test/integration/fixture.sh" \
         PASSWORD_SECRET=database-login TLS_SECRET=database-client-tls test/e2e/password.sh
+    for scope in namespaced cluster; do
+        TEST_KUBECONFIG="$work/kubeconfig" TEST_NAMESPACE=cql-tests PROVIDER_CONFIG=database \
+            CQL_CONTAINER="$container" CQL_ENGINE="$engine" CQL_AUTH_MODE="$auth_mode" KUBECTL="$KUBECTL" FIXTURE_DIR="$fixture" \
+            test/e2e/role-password.sh "$scope"
+    done
+    for scope in namespaced cluster; do
+        TEST_KUBECONFIG="$work/kubeconfig" TEST_NAMESPACE=cql-tests PROVIDER_CONFIG=database \
+            CQL_CONTAINER="$container" CQL_ENGINE="$engine" CQL_AUTH_MODE="$auth_mode" KUBECTL="$KUBECTL" FIXTURE_DIR="$fixture" \
+            test/e2e/role-password.sh "$scope" administrator
+    done
 fi
 echo "Installed Crossplane package passed lifecycle acceptance against $engine/$auth_mode"

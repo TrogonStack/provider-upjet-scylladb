@@ -110,6 +110,28 @@ spec:
                 required:
                 - name
                 type: object
+              rotationPasswordSecretRef:
+                description: |-
+                  RotationPasswordSecretRef selects an explicitly authorized next password for
+                  the same login. It is used only when the current password is rejected.
+                properties:
+                  key:
+                    description: Key selects the password from the Secret.
+                    minLength: 1
+                    type: string
+                  name:
+                    description: Name of the Secret.
+                    minLength: 1
+                    type: string
+                  namespace:
+                    description: |-
+                      Namespace is required for a cluster-scoped configuration. A namespaced
+                      configuration can only use a Secret from its own namespace.
+                    type: string
+                required:
+                - key
+                - name
+                type: object
               systemAuthKeyspace:
                 description: SystemAuthKeyspace overrides the Terraform provider's
                   default auth keyspace.
@@ -122,6 +144,9 @@ spec:
             - message: passwordSecretRef requires Password authMode
               rule: '!has(self.passwordSecretRef) || (has(self.authMode) && self.authMode
                 == ''Password'')'
+            - message: rotationPasswordSecretRef requires Password authMode
+              rule: '!has(self.rotationPasswordSecretRef) || (has(self.authMode) &&
+                self.authMode == ''Password'')'
           status:
             description: A ProviderConfigStatus reflects the observed state of a ProviderConfig.
             properties:
@@ -186,6 +211,10 @@ spec:
         - message: cluster configuration requires an explicit password Secret namespace
           rule: '!has(self.spec.passwordSecretRef) || (has(self.spec.passwordSecretRef.namespace)
             && size(self.spec.passwordSecretRef.namespace) > 0)'
+        - message: cluster configuration requires an explicit rotation password Secret
+            namespace
+          rule: '!has(self.spec.rotationPasswordSecretRef) || (has(self.spec.rotationPasswordSecretRef.namespace)
+            && size(self.spec.rotationPasswordSecretRef.namespace) > 0)'
     served: true
     storage: true
     subresources:

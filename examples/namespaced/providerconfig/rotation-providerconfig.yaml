@@ -1,0 +1,17 @@
+apiVersion: scylladb.m.crossplane.io/v1beta1
+kind: ProviderConfig
+metadata:
+  name: managed-administrator
+  namespace: apps
+spec:
+  host: database.example.org:9142
+  authMode: Password
+  credentials:
+    source: Secret
+    secretRef:
+      name: database-server-tls
+  passwordSecretRef:
+    name: administrator-connection
+  rotationPasswordSecretRef:
+    name: desired-administrator-password
+    key: password

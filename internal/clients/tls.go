@@ -36,6 +36,9 @@ func authenticationMode(spec *namespacedv1beta1.ProviderConfigSpec) (namespacedv
 		if spec.PasswordSecretRef != nil {
 			return "", errors.New("passwordSecretRef requires Password authMode")
 		}
+		if spec.RotationPasswordSecretRef != nil {
+			return "", errors.New("rotationPasswordSecretRef requires Password authMode")
+		}
 	case namespacedv1beta1.AuthenticationModePassword:
 	default:
 		return "", errors.New("authMode must be Certificate or Password")
@@ -47,7 +50,7 @@ func configureTLS(tempDir string, uid types.UID, spec *namespacedv1beta1.Provide
 	return configureCredentials(tempDir, uid, spec, &corev1.Secret{Data: data}, nil)
 }
 
-func configureCredentials(tempDir string, uid types.UID, spec *namespacedv1beta1.ProviderConfigSpec, tlsSecret, passwordSecret *corev1.Secret) (terraform.ProviderConfiguration, error) {
+func configureCredentials(tempDir string, uid types.UID, spec *namespacedv1beta1.ProviderConfigSpec, tlsSecret, passwordSecret *corev1.Secret, rotationSecrets ...*corev1.Secret) (terraform.ProviderConfiguration, error) {
 	mode, err := authenticationMode(spec)
 	if err != nil {
 		return nil, err
@@ -77,6 +80,10 @@ func configureCredentials(tempDir string, uid types.UID, spec *namespacedv1beta1
 		hasCertificate = true
 	}
 	files := map[string][]byte{corev1.ServiceAccountRootCAKey: ca}
+	var rotationSecret *corev1.Secret
+	if len(rotationSecrets) > 0 {
+		rotationSecret = rotationSecrets[0]
+	}
 	if hasCertificate {
 		files[corev1.TLSCertKey], files[corev1.TLSPrivateKeyKey] = cert, key
 	}
@@ -95,6 +102,19 @@ func configureCredentials(tempDir string, uid types.UID, spec *namespacedv1beta1
 			if secret.UID == "" || secret.ResourceVersion == "" {
 				return nil, errors.New("password credential Secrets must have server-assigned identity and resourceVersion")
 			}
+		}
+		if spec.RotationPasswordSecretRef != nil {
+			if rotationSecret == nil || spec.RotationPasswordSecretRef.Key == "" {
+				return nil, errors.New("an explicit rotation password Secret and key are required")
+			}
+			value := rotationSecret.Data[spec.RotationPasswordSecretRef.Key]
+			if len(value) == 0 || len(value) > maxCredentialBytes || bytes.IndexByte(value, 0) >= 0 || !utf8.Valid(value) {
+				return nil, errors.New("rotation password Secret must contain a non-empty UTF-8 selected value of at most 64 KiB without NUL bytes")
+			}
+			if rotationSecret.UID == "" || rotationSecret.ResourceVersion == "" {
+				return nil, errors.New("rotation password Secret must have server-assigned identity and resourceVersion")
+			}
+			files["rotation-password"] = value
 		}
 		configuration["auth_mode"] = "password"
 	} else {
@@ -115,6 +135,9 @@ func configureCredentials(tempDir string, uid types.UID, spec *namespacedv1beta1
 	if mode == namespacedv1beta1.AuthenticationModePassword {
 		// Secret versions identify rotation without exposing a password-derived hash.
 		fmt.Fprintf(hash, "%q:%q:%q:%q:%q", mode, tlsSecret.UID, tlsSecret.ResourceVersion, passwordSecret.UID, passwordSecret.ResourceVersion)
+		if spec.RotationPasswordSecretRef != nil {
+			fmt.Fprintf(hash, ":%q:%q:%q", rotationSecret.UID, rotationSecret.ResourceVersion, spec.RotationPasswordSecretRef.Key)
+		}
 	} else {
 		hash.Write(ca)
 		hash.Write(cert)
@@ -141,6 +164,9 @@ func configureCredentials(tempDir string, uid types.UID, spec *namespacedv1beta1
 		configuration["auth_password"] = map[string]any{
 			"username_file": filepath.Join(bundle, "username"),
 			"password_file": filepath.Join(bundle, "password"),
+		}
+		if spec.RotationPasswordSecretRef != nil {
+			configuration["auth_password"].(map[string]any)["rotation_password_file"] = filepath.Join(bundle, "rotation-password")
 		}
 	}
 	return configuration, nil

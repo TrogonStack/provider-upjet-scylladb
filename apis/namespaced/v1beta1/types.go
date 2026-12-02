@@ -16,6 +16,7 @@ const (
 
 // A ProviderConfigSpec defines the desired state of a ProviderConfig.
 // +kubebuilder:validation:XValidation:rule="!has(self.passwordSecretRef) || (has(self.authMode) && self.authMode == 'Password')",message="passwordSecretRef requires Password authMode"
+// +kubebuilder:validation:XValidation:rule="!has(self.rotationPasswordSecretRef) || (has(self.authMode) && self.authMode == 'Password')",message="rotationPasswordSecretRef requires Password authMode"
 type ProviderConfigSpec struct {
 	// Host is the CQL endpoint, including the TLS port, e.g. db.example.org:9142.
 	// +kubebuilder:validation:MinLength=1
@@ -31,6 +32,11 @@ type ProviderConfigSpec struct {
 	// If omitted in Password mode, both keys come from Credentials.SecretRef.
 	// +optional
 	PasswordSecretRef *TLSSecretReference `json:"passwordSecretRef,omitempty"`
+
+	// RotationPasswordSecretRef selects an explicitly authorized next password for
+	// the same login. It is used only when the current password is rejected.
+	// +optional
+	RotationPasswordSecretRef *RotationPasswordSecretReference `json:"rotationPasswordSecretRef,omitempty"`
 
 	// SystemAuthKeyspace overrides the Terraform provider's default auth keyspace.
 	// +optional
@@ -60,6 +66,14 @@ type TLSSecretReference struct {
 	// configuration can only use a Secret from its own namespace.
 	// +optional
 	Namespace string `json:"namespace,omitempty"`
+}
+
+type RotationPasswordSecretReference struct {
+	TLSSecretReference `json:",inline"`
+
+	// Key selects the password from the Secret.
+	// +kubebuilder:validation:MinLength=1
+	Key string `json:"key"`
 }
 
 // A ProviderConfigStatus reflects the observed state of a ProviderConfig.
@@ -121,6 +135,7 @@ type ProviderConfigUsageList struct {
 // A ClusterProviderConfig configures a ScyllaDB provider.
 // +kubebuilder:validation:XValidation:rule="has(self.spec.credentials.secretRef.namespace) && size(self.spec.credentials.secretRef.namespace) > 0",message="cluster configuration requires an explicit credential Secret namespace"
 // +kubebuilder:validation:XValidation:rule="!has(self.spec.passwordSecretRef) || (has(self.spec.passwordSecretRef.namespace) && size(self.spec.passwordSecretRef.namespace) > 0)",message="cluster configuration requires an explicit password Secret namespace"
+// +kubebuilder:validation:XValidation:rule="!has(self.spec.rotationPasswordSecretRef) || (has(self.spec.rotationPasswordSecretRef.namespace) && size(self.spec.rotationPasswordSecretRef.namespace) > 0)",message="cluster configuration requires an explicit rotation password Secret namespace"
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="AGE",type="date",JSONPath=".metadata.creationTimestamp"
 // +kubebuilder:printcolumn:name="SECRET-NAME",type="string",JSONPath=".spec.credentials.secretRef.name",priority=1

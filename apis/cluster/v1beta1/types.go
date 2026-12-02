@@ -17,8 +17,10 @@ const (
 
 // A ProviderConfigSpec defines the desired state of a ProviderConfig.
 // +kubebuilder:validation:XValidation:rule="!has(self.passwordSecretRef) || (has(self.authMode) && self.authMode == 'Password')",message="passwordSecretRef requires Password authMode"
+// +kubebuilder:validation:XValidation:rule="!has(self.rotationPasswordSecretRef) || (has(self.authMode) && self.authMode == 'Password')",message="rotationPasswordSecretRef requires Password authMode"
 // +kubebuilder:validation:XValidation:rule="has(self.credentials.secretRef.namespace) && size(self.credentials.secretRef.namespace) > 0",message="cluster configuration requires an explicit credential Secret namespace"
 // +kubebuilder:validation:XValidation:rule="!has(self.passwordSecretRef) || (has(self.passwordSecretRef.namespace) && size(self.passwordSecretRef.namespace) > 0)",message="cluster configuration requires an explicit password Secret namespace"
+// +kubebuilder:validation:XValidation:rule="!has(self.rotationPasswordSecretRef) || (has(self.rotationPasswordSecretRef.namespace) && size(self.rotationPasswordSecretRef.namespace) > 0)",message="cluster configuration requires an explicit rotation password Secret namespace"
 type ProviderConfigSpec struct {
 	// Host is the CQL endpoint, including the TLS port, e.g. db.example.org:9142.
 	// +kubebuilder:validation:MinLength=1
@@ -34,6 +36,11 @@ type ProviderConfigSpec struct {
 	// If omitted in Password mode, both keys come from Credentials.SecretRef.
 	// +optional
 	PasswordSecretRef *TLSSecretReference `json:"passwordSecretRef,omitempty"`
+
+	// RotationPasswordSecretRef selects an explicitly authorized next password for
+	// the same login. It is used only when the current password is rejected.
+	// +optional
+	RotationPasswordSecretRef *namespaced.RotationPasswordSecretReference `json:"rotationPasswordSecretRef,omitempty"`
 
 	// SystemAuthKeyspace overrides the Terraform provider's default auth keyspace.
 	// +optional
