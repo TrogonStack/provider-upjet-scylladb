@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/TrogonStack/provider-upjet-scylladb/compare/v0.1.1...v0.2.0) (2026-12-02)
+
+
+### Features
+
+* provision keyspaces and rotate managed role credentials ([#21](https://github.com/TrogonStack/provider-upjet-scylladb/issues/21)) ([d19bec0](https://github.com/TrogonStack/provider-upjet-scylladb/commit/d19bec0df6161875dab3bdb59310e3ea224ad5c4))
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/hashicorp/hcl/v2 to v2.25.0 ([#22](https://github.com/TrogonStack/provider-upjet-scylladb/issues/22)) ([d753589](https://github.com/TrogonStack/provider-upjet-scylladb/commit/d753589422985404605f4957bb6bf453398ddb71))
+
 ## [0.1.1](https://github.com/TrogonStack/provider-upjet-scylladb/compare/v0.1.0...v0.1.1) (2026-11-30)
 
 
