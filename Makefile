@@ -3,7 +3,7 @@ PROJECT_REPO := github.com/TrogonStack/$(PROJECT_NAME)
 
 export TERRAFORM_VERSION := 1.5.7
 export TERRAFORM_PROVIDER_SOURCE := trogonstack/scylladb
-export TERRAFORM_PROVIDER_VERSION := 0.2.0
+export TERRAFORM_PROVIDER_VERSION := 0.3.0
 TERRAFORM_PROVIDER_COMMIT := $(shell cat upstream/REVISION)
 PLATFORMS ?= linux_amd64 linux_arm64
 

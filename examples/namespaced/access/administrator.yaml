@@ -1,0 +1,20 @@
+apiVersion: access.scylladb.m.crossplane.io/v1alpha1
+kind: Role
+metadata:
+  name: managed-administrator
+  namespace: apps
+  annotations:
+    crossplane.io/external-name: provider_admin
+spec:
+  providerConfigRef:
+    kind: ProviderConfig
+    name: managed-administrator
+  managementPolicies: [Observe, Create, Update, LateInitialize]
+  writeConnectionSecretToRef:
+    name: administrator-connection
+  forProvider:
+    canLogin: true
+    isSuperuser: true
+    passwordSecretRef:
+      name: desired-administrator-password
+      key: password

@@ -1,4 +1,5 @@
 import base64
+import json
 import os
 from pathlib import Path
 import shutil
@@ -6,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+from redact import redact
 
 
 class DiagnosticsRedactionTest(unittest.TestCase):
@@ -108,6 +111,34 @@ class DiagnosticsRedactionTest(unittest.TestCase):
             (root / "client.key").write_bytes(b"-----BEGIN PRIVATE KEY-----\n" + value + b"\n-----END PRIVATE KEY-----\n")
             result = subprocess.run([sys.executable, str(Path(__file__).with_name("redact.py")), directory], input=b"key fragment: " + value, capture_output=True)
             self.assertTrue(result.returncode == 0 and value not in result.stdout, "private key fragment appeared in diagnostic output")
+
+    def test_scrubs_managed_role_rotation_passwords(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            values = []
+            for name in ("original-password", "first-password", "second-password", "third-password", "recovery-password"):
+                value = (os.urandom(24).hex() + "'${literal}%{directive}\\\"\n").encode()
+                (root / name).write_bytes(value)
+                values.extend((value, value.replace(b"'", b"''"), json.dumps(value.decode())[1:-1].encode(), base64.b64encode(value)))
+            result = subprocess.run([sys.executable, str(Path(__file__).with_name("redact.py")), directory], input=b"\n".join(values), capture_output=True)
+            self.assertEqual(result.returncode, 0, "managed credential redaction did not complete")
+            self.assertTrue(all(value not in result.stdout + result.stderr for value in values), "managed credential appeared in diagnostics")
+
+    def test_password_assertion_preserves_public_role_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            identity = b"managed_application_role"
+            password = os.urandom(24).hex().encode()
+            (root / "username").write_bytes(identity)
+            (root / "first-password").write_bytes(password)
+            public = b"external-name: " + identity
+            self.assertEqual(redact(public, [root], include_usernames=False), public,
+                             "password assertion flagged the public role identity")
+            for value in (password, base64.b64encode(password)):
+                self.assertNotIn(value, redact(value, [root], include_usernames=False),
+                                 "password assertion missed protected credential bytes")
+            self.assertNotIn(identity, redact(public, [root]),
+                             "diagnostic redaction stopped hiding usernames")
 
     def test_unreadable_input_fails_without_releasing_buffer(self):
         with tempfile.TemporaryDirectory() as directory:

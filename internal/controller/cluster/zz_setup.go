@@ -1,7 +1,3 @@
-// SPDX-FileCopyrightText: 2024 The Crossplane Authors <https://crossplane.io>
-//
-// SPDX-License-Identifier: Apache-2.0
-
 package controller
 
 import (
@@ -14,6 +10,7 @@ import (
 	role "github.com/TrogonStack/provider-upjet-scylladb/internal/controller/cluster/access/role"
 	tablegrants "github.com/TrogonStack/provider-upjet-scylladb/internal/controller/cluster/access/tablegrants"
 	providerconfig "github.com/TrogonStack/provider-upjet-scylladb/internal/controller/cluster/providerconfig"
+	keyspace "github.com/TrogonStack/provider-upjet-scylladb/internal/controller/cluster/schema/keyspace"
 )
 
 // Setup creates all controllers with the supplied logger and adds them to
@@ -25,6 +22,7 @@ func Setup(mgr ctrl.Manager, o controller.Options) error {
 		role.Setup,
 		tablegrants.Setup,
 		providerconfig.Setup,
+		keyspace.Setup,
 	} {
 		if err := setup(mgr, o); err != nil {
 			return err
@@ -42,6 +40,7 @@ func SetupGated(mgr ctrl.Manager, o controller.Options) error {
 		role.SetupGated,
 		tablegrants.SetupGated,
 		providerconfig.SetupGated,
+		keyspace.SetupGated,
 	} {
 		if err := setup(mgr, o); err != nil {
 			return err
@@ -58,6 +57,7 @@ func SetupWebhookWithManager(mgr ctrl.Manager) error {
 		role.SetupWebhookWithManager,
 		tablegrants.SetupWebhookWithManager,
 		providerconfig.SetupWebhookWithManager,
+		keyspace.SetupWebhookWithManager,
 	} {
 		if err := setup(mgr); err != nil {
 			return err

@@ -9,7 +9,9 @@ metadata:
   namespace: crossplane-system
 spec:
   forProvider:
-    keyspace: catalog
+    keyspaceSelector:
+      matchLabels:
+        testing.upbound.io/example-name: example
     privilege: SELECT
     resourceType: KEYSPACE
     roleNameSelector:

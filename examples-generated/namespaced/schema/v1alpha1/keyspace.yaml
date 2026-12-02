@@ -1,0 +1,17 @@
+apiVersion: schema.scylladb.m.crossplane.io/v1alpha1
+kind: Keyspace
+metadata:
+  annotations:
+    meta.upbound.io/example-id: schema/v1alpha1/keyspace
+  labels:
+    testing.upbound.io/example-name: catalog
+  name: catalog
+  namespace: crossplane-system
+spec:
+  forProvider:
+    deletionProtection: true
+    durableWrites: true
+    replication:
+      class: NetworkTopologyStrategy
+      datacenters:
+        region-a: 3

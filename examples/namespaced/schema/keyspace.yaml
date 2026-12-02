@@ -1,0 +1,19 @@
+apiVersion: schema.scylladb.m.crossplane.io/v1alpha1
+kind: Keyspace
+metadata:
+  name: application-data
+  namespace: apps
+  annotations:
+    crossplane.io/external-name: application_data
+spec:
+  providerConfigRef:
+    kind: ProviderConfig
+    name: database-password
+  managementPolicies: [Observe, Create, Update, LateInitialize]
+  forProvider:
+    replication:
+      class: NetworkTopologyStrategy
+      datacenters:
+        datacenter1: 3
+    durableWrites: true
+    deletionProtection: true

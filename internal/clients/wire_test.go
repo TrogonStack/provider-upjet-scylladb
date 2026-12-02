@@ -14,6 +14,7 @@ import (
 	"github.com/crossplane/upjet/v2/pkg/terraform"
 
 	access "github.com/TrogonStack/provider-upjet-scylladb/apis/namespaced/access/v1alpha1"
+	schema "github.com/TrogonStack/provider-upjet-scylladb/apis/namespaced/schema/v1alpha1"
 	namespaced "github.com/TrogonStack/provider-upjet-scylladb/apis/namespaced/v1beta1"
 	"github.com/TrogonStack/provider-upjet-scylladb/config"
 )
@@ -65,6 +66,7 @@ func TestTerraformWireContract(t *testing.T) {
 				managed                   resource.Terraformed
 			}{
 				{"reader", `{"canLogin":false,"isSuperuser":false}`, &access.Role{}},
+				{"reports", `{"replication":{"class":"SimpleStrategy","replicationFactor":1},"durableWrites":true,"deletionProtection":true}`, &schema.Keyspace{}},
 				{"reader|SELECT|KEYSPACE|reports|", `{"roleName":"reader","privilege":"SELECT","resourceType":"KEYSPACE","keyspace":"reports"}`, &access.Grant{}},
 				{"analytics", `{"grant":[{"role":"reader","privileges":["SELECT"]}]}`, &access.KeyspaceGrants{}},
 				{"daily", `{"keyspace":"reports","grant":[{"role":"reader","privileges":["SELECT"]}]}`, &access.TableGrants{}},

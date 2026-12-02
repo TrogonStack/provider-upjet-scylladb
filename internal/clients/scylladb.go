@@ -68,7 +68,18 @@ func TerraformSetupBuilder(version, providerSource, providerVersion string) terr
 				}
 			}
 		}
-		ps.Configuration, err = configureCredentials(os.TempDir(), mg.GetUID(), pcSpec, &secret, passwordSecret)
+		var rotationSecret *corev1.Secret
+		if pcSpec.RotationPasswordSecretRef != nil {
+			rotationRef := pcSpec.RotationPasswordSecretRef
+			if rotationRef.Name == "" || rotationRef.Namespace == "" || rotationRef.Key == "" {
+				return ps, errors.New("rotationPasswordSecretRef name, namespace and key are required")
+			}
+			rotationSecret = &corev1.Secret{}
+			if err := client.Get(ctx, types.NamespacedName{Namespace: rotationRef.Namespace, Name: rotationRef.Name}, rotationSecret); err != nil {
+				return ps, errors.Wrap(err, "cannot read rotation password Secret")
+			}
+		}
+		ps.Configuration, err = configureCredentials(os.TempDir(), mg.GetUID(), pcSpec, &secret, passwordSecret, rotationSecret)
 		return ps, err
 	}
 }
@@ -104,10 +115,11 @@ func resolveLegacy(ctx context.Context, client client.Client, mg resource.Legacy
 		passwordRef = &namespacedv1beta1.TLSSecretReference{Name: pc.Spec.PasswordSecretRef.Name, Namespace: pc.Spec.PasswordSecretRef.Namespace}
 	}
 	return &namespacedv1beta1.ProviderConfigSpec{
-		AuthMode:           pc.Spec.AuthMode,
-		PasswordSecretRef:  passwordRef,
-		Host:               pc.Spec.Host,
-		SystemAuthKeyspace: pc.Spec.SystemAuthKeyspace,
+		AuthMode:                  pc.Spec.AuthMode,
+		PasswordSecretRef:         passwordRef,
+		RotationPasswordSecretRef: pc.Spec.RotationPasswordSecretRef,
+		Host:                      pc.Spec.Host,
+		SystemAuthKeyspace:        pc.Spec.SystemAuthKeyspace,
 		Credentials: namespacedv1beta1.ProviderCredentials{
 			Source:    pc.Spec.Credentials.Source,
 			SecretRef: namespacedv1beta1.TLSSecretReference(pc.Spec.Credentials.SecretRef),
@@ -141,6 +153,14 @@ func resolveModern(ctx context.Context, crClient client.Client, mg resource.Mode
 			}
 			passwordRef.Namespace = pc.Namespace
 			pcSpec.PasswordSecretRef = &passwordRef
+		}
+		if pcSpec.RotationPasswordSecretRef != nil {
+			rotationRef := *pcSpec.RotationPasswordSecretRef
+			if rotationRef.Namespace != "" && rotationRef.Namespace != pc.Namespace {
+				return nil, errors.New("a namespaced ProviderConfig must reference a rotation password Secret in its own namespace")
+			}
+			rotationRef.Namespace = pc.Namespace
+			pcSpec.RotationPasswordSecretRef = &rotationRef
 		}
 	case "ClusterProviderConfig":
 		var pc namespacedv1beta1.ClusterProviderConfig

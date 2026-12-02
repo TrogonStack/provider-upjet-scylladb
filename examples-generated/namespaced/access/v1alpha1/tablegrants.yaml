@@ -15,7 +15,9 @@ spec:
       roleSelector:
         matchLabels:
           testing.upbound.io/example-name: reader
-    keyspace: catalog
+    keyspaceSelector:
+      matchLabels:
+        testing.upbound.io/example-name: example
 
 ---
 

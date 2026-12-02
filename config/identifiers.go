@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	ujconfig "github.com/crossplane/upjet/v2/pkg/config"
 )
@@ -14,8 +15,25 @@ import (
 // in JSON even when a value originated in a Kubernetes string field.
 func checkedExternalName(resource string, external ujconfig.ExternalName) ujconfig.ExternalName {
 	getID := external.GetIDFn
+	setIdentifier := external.SetIdentifierArgumentFn
+	if resource == "scylladb_role" {
+		external.SetIdentifierArgumentFn = func(params map[string]any, name string) {
+			setIdentifier(params, name)
+			if password, ok := params["password"].(string); ok {
+				params["password"] = strings.NewReplacer("${", "$${", "%{", "%%{").Replace(password)
+			}
+		}
+	}
 	external.GetIDFn = func(ctx context.Context, name string, params, setup map[string]any) (string, error) {
-		if hasTemplateMarker(name) || hasTemplateMarker(params) {
+		if resource == "scylladb_role" {
+			if password, present := params["password"].(string); present {
+				raw := strings.NewReplacer("$${", "${", "%%{", "%{").Replace(password)
+				if raw == "" || len(raw) > 64*1024 || !utf8.ValidString(raw) || strings.ContainsRune(raw, 0) {
+					return "", errors.New("resolved role password must contain nonempty UTF-8 without NUL and at most 64 KiB")
+				}
+			}
+		}
+		if hasTemplateMarker(name) || hasUnsafeParameter(resource, params) {
 			return "", errors.New("resource identifiers and parameters must be literal strings without Terraform template markers")
 		}
 		switch resource {
@@ -32,6 +50,18 @@ func checkedExternalName(resource string, external ujconfig.ExternalName) ujconf
 		return getID(ctx, name, params, setup)
 	}
 	return external
+}
+
+func hasUnsafeParameter(resource string, params map[string]any) bool {
+	for name, value := range params {
+		if resource == "scylladb_role" && name == "password" {
+			continue
+		}
+		if hasTemplateMarker(value) {
+			return true
+		}
+	}
+	return false
 }
 
 func validateGrant(external string, params map[string]any) error {
