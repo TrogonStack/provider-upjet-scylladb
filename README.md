@@ -8,8 +8,8 @@ The canonical GHCR path is `crossplane/<source-repository>/<package-metadata-nam
 Both the repository namespace and this provider's full package name are `provider-upjet-scylladb`:
 
 ```text
-ghcr.io/trogonstack/crossplane/provider-upjet-scylladb/provider-upjet-scylladb:0.1.0
-xpkg.upbound.io/trogonstack/provider-upjet-scylladb:0.1.0
+ghcr.io/trogonstack/crossplane/provider-upjet-scylladb/provider-upjet-scylladb:0.2.0
+xpkg.upbound.io/trogonstack/provider-upjet-scylladb:0.2.0
 ```
 
 Pin `spec.package` to the selected registry digest and record the release separately:
@@ -20,7 +20,7 @@ kind: Provider
 metadata:
   name: provider-upjet-scylladb
   labels:
-    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/version: "0.2.0"
 spec:
   package: xpkg.upbound.io/trogonstack/provider-upjet-scylladb@sha256:<verified-digest>
 ```
