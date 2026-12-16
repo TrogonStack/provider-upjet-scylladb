@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/TrogonStack/provider-upjet-scylladb/compare/v0.2.0...v0.2.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deps:** update kubernetes dependencies to v0.37.4 ([#33](https://github.com/TrogonStack/provider-upjet-scylladb/issues/33)) ([69916f6](https://github.com/TrogonStack/provider-upjet-scylladb/commit/69916f60d4b96c92aa1bf048032472d0f2c9431a))
+* **deps:** update module google.golang.org/grpc to v1.86.0 ([#34](https://github.com/TrogonStack/provider-upjet-scylladb/issues/34)) ([d2b278d](https://github.com/TrogonStack/provider-upjet-scylladb/commit/d2b278d55c5c095029d45137edf8ab6b7677af0e))
+
 ## [0.2.0](https://github.com/TrogonStack/provider-upjet-scylladb/compare/v0.1.1...v0.2.0) (2026-12-02)
 
 
