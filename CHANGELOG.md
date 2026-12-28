@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.1](https://github.com/TrogonStack/provider-upjet-scylladb/compare/v0.2.0...v0.2.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** update kubernetes dependencies to v0.37.4 ([#33](https://github.com/TrogonStack/provider-upjet-scylladb/issues/33)) ([69916f6](https://github.com/TrogonStack/provider-upjet-scylladb/commit/69916f60d4b96c92aa1bf048032472d0f2c9431a))
+* **deps:** update module dario.cat/mergo to v1.1.0 ([#47](https://github.com/TrogonStack/provider-upjet-scylladb/issues/47)) ([7caa9e6](https://github.com/TrogonStack/provider-upjet-scylladb/commit/7caa9e6d4608cad6019a8cb0240603fbfc6edb92))
+* **deps:** update module github.com/crossplane/crossplane-runtime/v2 to v2.5.1 ([#43](https://github.com/TrogonStack/provider-upjet-scylladb/issues/43)) ([0556e80](https://github.com/TrogonStack/provider-upjet-scylladb/commit/0556e809f8830007e6498e2dd6985bfb885e76ce))
+* **deps:** update module github.com/hashicorp/hcl/v2 to v2.26.0 ([#40](https://github.com/TrogonStack/provider-upjet-scylladb/issues/40)) ([4249a05](https://github.com/TrogonStack/provider-upjet-scylladb/commit/4249a05d4be59103bed4bc830ab755a66cc5c632))
+* **deps:** update module google.golang.org/grpc to v1.86.0 ([#34](https://github.com/TrogonStack/provider-upjet-scylladb/issues/34)) ([d2b278d](https://github.com/TrogonStack/provider-upjet-scylladb/commit/d2b278d55c5c095029d45137edf8ab6b7677af0e))
+
 ## [0.2.0](https://github.com/TrogonStack/provider-upjet-scylladb/compare/v0.1.1...v0.2.0) (2026-12-02)
 
 
